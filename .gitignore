@@ -1,0 +1,27 @@
+# your keys and logins: never commit these
+secrets.json
+client_secret.json
+accounts/
+
+# your channels, settings and data
+channels.json
+settings.json
+quota.json
+clients.json
+earnings_history.csv
+deliveries/
+reports/
+
+# made files
+episodes/
+videos/
+logs/
+*.log
+voices/
+
+# tools
+.venv/
+__pycache__/
+anim/node_modules/
+.image_model_ready
+.DS_Store

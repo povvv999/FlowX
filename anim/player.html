@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>FlowX animation</title>
+<style>html,body{margin:0;background:#111;display:grid;place-items:center;height:100vh}canvas{height:100vh;width:auto}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// The style comes from window.DATA (set by render.mjs) or ?style= when previewing by hand.
+const _st = ((window.DATA && window.DATA.style) || new URLSearchParams(location.search).get('style') || 'explainer').replace(/[^a-z]/g, '');
+const _file = _st.startsWith('soft') ? 'soft' : _st;
+const _three = ['blockcity'].includes(_st) ? '<script src="vendor/three.min.js"><\/script>' : '';
+document.write(_three + '<script src="kit.js"><\/script><script src="styles/' + _file + '.js"><\/script>');
+</script>
+</body></html>

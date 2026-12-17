@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlowX — Clients &amp; income</title>
+<style>
+  :root { --group: #1b1a18; --group2: #2a2825; --sep: #3a3733; --field: #0e0d0c; --ink: #f2ede4; --ink2: #cdc6bb; --mute: #9d968c;
+          --green: #7fd18b; --amber: #f2b45a; --red: #f08a7a; --gold: #ffe14d;
+          --text: Seravek, "Gill Sans", "Avenir Next", sans-serif; --title: "Iowan Old Style", Palatino, Georgia, serif; }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body { margin: 0; background: #000; color: var(--ink); font: 14px/1.5 var(--text); -webkit-font-smoothing: antialiased; }
+  a { color: #8fb8ff; text-decoration: none; }
+  main { max-width: 1120px; margin: 0 auto; padding: 30px 40px 90px; }
+  .top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; }
+  h1 { font: 600 32px var(--title); margin: 0; }
+  h2 { font: 600 19px var(--title); margin: 40px 0 12px; }
+  .note { color: var(--mute); }
+  .goal { background: var(--group); border-radius: 18px; padding: 24px 26px; }
+  .goal .big { font: 600 40px var(--title); font-variant-numeric: tabular-nums; }
+  .goal .big small { font: 400 16px var(--text); color: var(--mute); }
+  .bar { height: 12px; background: var(--group2); border-radius: 99px; overflow: hidden; margin: 14px 0 10px; }
+  .bar b { display: block; height: 100%; background: var(--gold); border-radius: 99px; transition: width .6s; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .tile { background: var(--group2); border-radius: 14px; padding: 14px 16px; }
+  .tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .tile span { color: var(--mute); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--group); border-radius: 14px; overflow: hidden; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--group2); vertical-align: middle; }
+  th { color: var(--mute); font-weight: 500; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; background: var(--group2); color: var(--ink2); }
+  .pill.active { color: var(--green); } .pill.paused { color: var(--amber); } .pill.unpaid { color: var(--red); }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { font: inherit; color: var(--ink); background: var(--group2); border: 0; border-radius: 99px; padding: 8px 15px; cursor: pointer; }
+  button:hover { filter: brightness(1.2); }
+  button.main { background: #f2ede4; color: #111; font-weight: 600; padding: 11px 22px; }
+  button.danger { color: var(--red); }
+  form { background: var(--group); border-radius: 16px; padding: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 16px; }
+  label { display: block; font-size: 13px; color: var(--mute); margin-bottom: 5px; }
+  input, select { width: 100%; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--sep); border-radius: 10px; padding: 10px 12px; height: 42px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips label { display: flex; align-items: center; gap: 6px; background: var(--field); border: 1px solid var(--sep); border-radius: 99px; padding: 7px 13px; margin: 0; color: var(--ink); cursor: pointer; }
+  .chips label.taken { opacity: .45; cursor: not-allowed; }
+  .chips input { width: auto; height: auto; }
+  .full { grid-column: 1 / -1; }
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .plan { background: var(--group); border-radius: 16px; padding: 18px 20px; }
+  .plan b { font: 600 24px var(--title); }
+  .plan .need { margin-top: 10px; color: var(--gold); }
+  .err { color: var(--red); }
+  .empty { padding: 30px; text-align: center; color: var(--mute); background: var(--group); border-radius: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a href="/">← FlowX</a><h1>Clients &amp; income</h1></div>
+
+  <div class="goal">
+    <div class="note">Money coming in every month</div>
+    <div class="big" id="mrr">—</div>
+    <div class="bar"><b id="bar" style="width:0"></b></div>
+    <div class="note" id="goalLine"></div>
+    <div class="tiles">
+      <div class="tile"><b id="tActive">0</b><span>paying clients</span></div>
+      <div class="tile"><b id="tProfit">—</b><span>profit a month (after rough costs)</span></div>
+      <div class="tile"><b id="tDay">0</b><span>client Shorts FlowX makes a day</span></div>
+      <div class="tile"><b id="tUnpaid">0</b><span>not paid this month</span></div>
+    </div>
+  </div>
+
+  <h2>What you sell</h2>
+  <div class="plans" id="plans"></div>
+
+  <h2>Clients</h2>
+  <div id="list"></div>
+
+  <h2>Add a client</h2>
+  <p class="note">First add a channel for them in FlowX → Channels (their niche, their style). Then tick it here.</p>
+  <form id="add">
+    <div><label>Business / creator name</label><input name="name" required placeholder="Sharma Dental Clinic"></div>
+    <div><label>Plan</label><select name="plan" id="planSel"></select></div>
+    <div><label>Agreed price (₹ a month, blank = list price)</label><input name="price" type="number" min="0"></div>
+    <div><label>WhatsApp number</label><input name="phone" placeholder="98xxxxxxxx"></div>
+    <div><label>Email</label><input name="email" type="email"></div>
+    <div><label>How they get videos</label><select name="delivery">
+      <option value="youtube">FlowX posts on their YouTube</option>
+      <option value="files">Send files (they post on Insta/YouTube)</option></select></div>
+    <div class="full"><label>Their channel(s) in FlowX</label><div class="chips" id="chans"></div></div>
+    <div class="full"><button class="main" type="submit">Add client</button> <span class="err" id="addErr"></span></div>
+  </form>
+</main>
+<script>
+const rs = n => "₹" + Number(n).toLocaleString("en-IN");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function load() {
+  const d = await (await fetch("/api/clients")).json();
+  document.getElementById("mrr").innerHTML = rs(d.mrr) + " <small>of " + rs(d.goal) + " goal</small>";
+  document.getElementById("bar").style.width = Math.min(100, d.mrr * 100 / d.goal) + "%";
+  document.getElementById("goalLine").textContent = d.to_goal
+    ? `${rs(d.to_goal)} to go: about ${d.clients_needed.growth} more Growth clients, or ${d.clients_needed.pro} more Pro clients.`
+    : "Goal reached.";
+  document.getElementById("tActive").textContent = d.active;
+  document.getElementById("tProfit").textContent = rs(d.profit);
+  document.getElementById("tDay").textContent = d.shorts_a_day;
+  document.getElementById("tUnpaid").textContent = d.unpaid.length;
+  document.getElementById("plans").innerHTML = Object.entries(d.plans).map(([k, p]) =>
+    `<div class="plan"><div class="note">${esc(p.name)}</div><b>${rs(p.price)}</b><span class="note"> / month</span>
+     <div>${esc(p.pitch)}</div><div class="note">${p.shorts} Shorts${p.long ? ` + ${p.long} long` : ""} per channel · ${p.channels} channel${p.channels > 1 ? "s" : ""}</div>
+     ${d.to_goal ? `<div class="need">${d.clients_needed[k]} of these = goal</div>` : ""}</div>`).join("");
+  document.getElementById("planSel").innerHTML = Object.entries(d.plans).map(([k, p]) =>
+    `<option value="${k}">${esc(p.name)} — ${rs(p.price)}</option>`).join("");
+  document.getElementById("chans").innerHTML = d.channels.map(c =>
+    `<label class="${c.owner ? "taken" : ""}" title="${c.owner ? "belongs to " + esc(c.owner) : ""}">
+     <input type="checkbox" value="${esc(c.id)}" ${c.owner ? "disabled" : ""}> ${esc(c.name)}${c.owner ? " · " + esc(c.owner) : ""}</label>`).join("")
+    || `<span class="note">No channels yet.</span>`;
+  document.getElementById("list").innerHTML = d.clients.length ? `<table>
+    <tr><th>Client</th><th>Plan</th><th>This month</th><th>Delivery</th><th>Status</th><th></th></tr>
+    ${d.clients.map(c => `<tr>
+      <td><b>${esc(c.name)}</b><div class="note">${esc(c.phone || c.email || "")}${c.since ? " · since " + esc(c.since) : ""}</div></td>
+      <td class="num">${esc(c.plan)}<div class="note">${rs(c.price)}</div></td>
+      <td class="num">${c.shorts_made}/${c.shorts_goal} Shorts${c.long_goal ? `<div class="note">${c.long_made}/${c.long_goal} long</div>` : ""}</td>
+      <td>${c.delivery === "files" ? "files" : "posts to YouTube"}${c.missing.length ? `<div class="err">missing channel</div>` : ""}</td>
+      <td><span class="pill ${esc(c.status)}">${esc(c.status)}</span> ${c.paid ? `<span class="pill active">paid</span>` : `<span class="pill unpaid">unpaid</span>`}</td>
+      <td><div class="acts">
+        ${c.paid ? "" : `<button onclick="act('${c.id}','paid')">Mark paid</button>`}
+        <button onclick="report('${c.id}')">Report</button>
+        <button onclick="act('${c.id}','${c.status === "active" ? "pause" : "resume"}')">${c.status === "active" ? "Pause" : "Resume"}</button>
+        <button class="danger" onclick="if(confirm('Remove ${esc(c.name)}? Their channel and videos stay.'))act('${c.id}','remove')">Remove</button>
+      </div></td></tr>`).join("")}</table>`
+    : `<div class="empty">No clients yet. Your first one is a WhatsApp message away — see BUSINESS.md for the script.</div>`;
+}
+async function act(id, a) { await fetch(`/api/clients/${id}/${a}`, {method: "POST"}); load(); }
+async function report(id) { const r = await (await fetch(`/api/clients/${id}/report`, {method: "POST"})).json(); open(r.url, "_blank"); }
+document.getElementById("add").onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const body = Object.fromEntries(f.entries());
+  body.channels = [...document.querySelectorAll("#chans input:checked")].map(i => i.value);
+  body.price = body.price ? Number(body.price) : null;
+  const r = await fetch("/api/clients", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const j = await r.json();
+  document.getElementById("addErr").textContent = r.ok ? "" : j.error;
+  if (r.ok) { e.target.reset(); load(); }
+};
+load();
+</script>
+</body>
+</html>

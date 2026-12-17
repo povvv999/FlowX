@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlowX</title>
+<style>
+  /* FlowX: a Mac app for a shelf of phones. Quiet Mac greys; each channel's colour is its phone case. */
+  :root {
+    --window: #000; --side: #000; --group: #1b1a18; --group2: #2a2825; --sep: #3a3733; --field: #0e0d0c;
+    --ink: #f2ede4; --ink2: #cdc6bb; --mute: #9d968c;
+    --blue: #8fb8ff; --green: #7fd18b; --amber: #f2b45a; --red: #f08a7a;
+    --round: Seravek, "Gill Sans", "Avenir Next", sans-serif;
+    --text: Seravek, "Gill Sans", "Avenir Next", sans-serif;
+    --title: "Iowan Old Style", "Palatino", Georgia, serif;
+    --case: #8e8e93;
+    /* old names still used inline */
+    --rule: var(--sep); --serif: var(--round); --mono: var(--text); --acc: var(--blue); --ok: var(--green); --warn: var(--amber); --sheet: var(--group);
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  html, body { margin: 0; background: var(--window); color: var(--ink); font: 13px/1.45 var(--text); -webkit-font-smoothing: antialiased; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid rgba(10,132,255,.6); outline-offset: 2px; }
+  .num, td.num, .fstat b, input[type=number] { font-variant-numeric: tabular-nums; }
+
+  /* title bar */
+  .strip { display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 16px 0 20px; background: var(--side); border-bottom: 1px solid var(--group2); position: sticky; top: 0; z-index: 5; }
+  .brand { font: 700 17px var(--round); letter-spacing: -.2px; }
+  .brand i { font-style: normal; }
+  .lamp { display: flex; align-items: center; }
+  .lamp b { width: 8px; height: 8px; border-radius: 50%; background: #5a5a5f; }
+  .lamp span { display: none; }
+  .on .lamp b { background: var(--green); box-shadow: 0 0 0 3px rgba(48,209,88,.2); }
+  .now { flex: 1; min-width: 0; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .clock { display: none; }
+  .quit { border: 1px solid var(--sep); background: var(--group); border-radius: 6px; padding: 3px 12px; cursor: pointer; color: var(--ink2); }
+  .quit:hover { color: var(--ink); background: var(--group2); }
+
+  /* layout */
+  .wrap { display: grid; grid-template-columns: 200px 1fr; min-height: calc(100vh - 46px); }
+  .wrap > div { min-width: 0; }
+  nav { background: var(--side); border-right: 1px solid var(--group2); padding: 14px 10px; }
+  nav a { display: flex; align-items: center; gap: 9px; padding: 6px 8px; margin: 1px 0; color: var(--ink); border-radius: 7px; font-size: 13px; }
+  nav a:hover { text-decoration: none; background: rgba(255,255,255,.05); }
+  nav a.cur { background: var(--blue); color: #fff; }
+  nav a::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 6px; background: var(--ic) center / 13px no-repeat; }
+  nav a[data-tab=tonight] { --ic: #ff9f0a; } nav a[data-tab=videos] { --ic: #ff375f; } nav a[data-tab=channels] { --ic: #30b0c7; } nav a[data-tab=long] { --ic: #5e5ce6; }
+  nav a[data-tab=earnings] { --ic: #34c759; } nav a[data-tab=setup] { --ic: #8e8e93; } nav a[data-tab=clients] { --ic: #ffd60a; }
+  nav a[data-tab=tonight]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Crect x='4' y='1' width='6' height='12' rx='1.6' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E"); }
+  nav a[data-tab=videos]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 2.5v9l7.5-4.5z' fill='white'/%3E%3C/svg%3E"); }
+  nav a[data-tab=long]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Crect x='1' y='3' width='12' height='8' rx='1.6' fill='none' stroke='white' stroke-width='1.5'/%3E%3Cpath d='M6 5.3v3.4L8.8 7z' fill='white'/%3E%3C/svg%3E"); }
+  nav a[data-tab=channels]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='4' cy='4' r='2' fill='white'/%3E%3Ccircle cx='10' cy='4' r='2' fill='white'/%3E%3Ccircle cx='4' cy='10' r='2' fill='white'/%3E%3Ccircle cx='10' cy='10' r='2' fill='white'/%3E%3C/svg%3E"); }
+  nav a[data-tab=earnings]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 12V8M5.5 12V5M9 12V7M12.5 12V2' stroke='white' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  nav a[data-tab=setup]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='4.2' fill='none' stroke='white' stroke-width='1.6' stroke-dasharray='2 1.3'/%3E%3Ccircle cx='7' cy='7' r='1.6' fill='white'/%3E%3C/svg%3E"); }
+  nav a span { margin-left: auto; font-size: 12px; color: var(--mute); }
+  nav a.cur span { color: rgba(255,255,255,.8); }
+  section { display: none; padding: 34px 44px 90px; max-width: 1180px; margin: 0 auto; }
+  section.cur { display: block; }
+  h1 { font: 700 28px/1.15 var(--round); letter-spacing: -.3px; margin: 0 0 6px; }
+  h2 { font: 600 17px var(--round); margin: 0; }
+  h3 { font: 600 17px/1.2 var(--round); color: var(--ink); margin: 34px 0 10px; }
+  .lede { color: var(--mute); margin: 0 0 22px; max-width: 66ch; font-size: 13px; }
+
+  /* controls (Mac-style: small radius, flat) */
+  .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; padding: 16px; background: var(--group); border-radius: 12px; }
+  .f label { display: block; font-size: 12px; color: var(--mute); margin-bottom: 4px; }
+  input[type=number], input[type=time], input[type=text], input[type=password], select, textarea {
+    background: var(--field); border: 1px solid var(--sep); border-radius: 6px; padding: 6px 9px; outline: none; }
+  input[type=time]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .6; }
+  input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(10,132,255,.3); }
+  input[type=number] { width: 72px; }
+  .check { display: flex; align-items: center; gap: 7px; padding-bottom: 7px; }
+  .btn { border: 0; background: var(--blue); color: #fff; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+  .btn:hover:not(:disabled) { filter: brightness(1.12); }
+  .btn:active:not(:disabled) { filter: brightness(.9); }
+  .btn.ghost { background: var(--group2); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .btn.red { background: var(--group2); color: var(--red); }
+  .btn.small { padding: 3px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .spacer { flex: 1; }
+  .note { font-size: 12px; color: var(--mute); margin-top: 8px; }
+  .err { color: var(--red); font-size: 12px; margin-top: 8px; }
+  code { font: 12px ui-monospace, Menlo, monospace; background: var(--group2); padding: 1px 5px; border-radius: 4px; }
+
+  /* tables as grouped lists */
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--group); border-radius: 12px; overflow: hidden; }
+  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--mute); padding: 10px 14px 8px; border-bottom: 1px solid var(--sep); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--sep); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; }
+  td.slot { color: var(--mute); width: 40px; }
+  tr.live td { background: rgba(10,132,255,.12); }
+  .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); }
+  .st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .st:empty::before { display: none; }
+  .st.uploaded, .st.connected { color: var(--green); }
+  .st.held, .st.waiting, .st.not-signed-in { color: var(--amber); }
+  .st.failed, .st.script-failed, .st.video-failed, .st.upload-failed { color: var(--red); }
+  .st.queued, .st.skipped { color: var(--mute); }
+  tr.live .st { color: var(--blue); }
+  .empty td { color: var(--mute); text-align: center; padding: 26px; }
+  .handle { color: var(--mute); font-size: 12px; }
+  td input[type=text] { width: 100%; border-color: transparent; background: transparent; padding: 3px 6px; }
+  td input[type=text]:hover { border-color: var(--sep); }
+  td input[type=text]:focus { background: var(--field); }
+  .chan-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--case); margin-right: 7px; vertical-align: 0; }
+
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--mute); font-size: 12px; }
+  #log { margin-top: 10px; background: #141416; border-radius: 10px; color: var(--ink2); font: 11.5px/1.6 ui-monospace, Menlo, monospace; padding: 12px 14px; height: 300px; overflow: auto; white-space: pre-wrap; }
+
+  /* videos */
+  .filter { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; }
+  .grid > .note { grid-column: 1 / -1; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 18px; }
+  .v .pic { aspect-ratio: 9/16; background: var(--group) center/cover; border-radius: 12px; cursor: pointer; position: relative; box-shadow: inset 0 -4px 0 var(--case); }
+  .v .pic.none { background: var(--group); }
+  .v.wide { grid-column: span 2; } .v.wide .pic { aspect-ratio: 16 / 9; }
+  .v .pic:hover { filter: brightness(1.08); }
+  .v .t { font-weight: 600; font-size: 13px; line-height: 1.3; margin: 9px 0 3px; }
+  .v .m { font-size: 11.5px; color: var(--mute); }
+  .v .a { margin-top: 7px; font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .v .del { margin-left: auto; }
+  .v .ctl { position: absolute; left: 6px; right: 6px; bottom: 10px; margin: 0; padding: 6px; border-radius: 10px; cursor: default;
+    background: rgba(28,28,30,.86); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); opacity: 0; transition: opacity .15s ease; }
+  .v .ctl .vstyle { flex: 1 1 100%; }
+  .v:hover .ctl, .v:focus-within .ctl { opacity: 1; }
+  @media (hover: none) { .v .ctl { opacity: 1; } }
+  .v .vstyle { font-size: 11.5px; padding: 3px 5px; max-width: 100%; }
+  .styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin-top: 10px; }
+  .sty { background: var(--group); border-radius: 12px; overflow: hidden; }
+  .sty img { width: 100%; aspect-ratio: 9/16; object-fit: cover; display: block; }
+  .sty-pic { position: relative; }
+  .sty-pic.has { cursor: pointer; }
+  .sty-play { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(0,0,0,.55); color: #fff; font-size: 17px; padding-left: 3px; }
+  .sty-tag { display: none; }
+  .sty-pic.has:hover .sty-play { background: var(--blue); }
+  .sty div { padding: 9px 11px 11px; }
+  .sty b { font-weight: 600; font-size: 13px; display: block; }
+  .sty span { font-size: 11.5px; color: var(--mute); display: block; margin-top: 3px; line-height: 1.35; }
+  .sty em { font-size: 11.5px; color: var(--green); font-style: normal; display: block; margin-top: 5px; }
+  .stypick { display: flex; gap: 8px; align-items: center; }
+  .stypick img { width: 30px; height: 53px; object-fit: cover; border-radius: 5px; }
+
+  /* setup: a real sequence, so numbers stay */
+  .step { display: grid; grid-template-columns: 36px 1fr; gap: 0 12px; padding: 18px; background: var(--group); border-radius: 12px; margin-bottom: 12px; }
+  .step .n { width: 26px; height: 26px; border-radius: 50%; background: var(--group2); display: grid; place-items: center; font: 700 14px var(--round); color: var(--ink2); }
+  .step.done .n { background: var(--green); color: #002b0c; }
+  .step h4 { margin: 3px 0 6px; font: 600 15px var(--round); }
+  .step ol { margin: 6px 0 12px; padding-left: 18px; color: var(--ink2); }
+  .step li { margin: 3px 0; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  dialog { border: 0; border-radius: 14px; padding: 0; background: var(--group); color: var(--ink); overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog video { display: block; height: 84vh; max-width: 92vw; object-fit: contain; }
+  .dlg { padding: 20px; width: 460px; }
+  .dlg textarea { width: 100%; height: 200px; }
+
+  /* make-videos panel */
+  .card, .hero { background: var(--group); border-radius: 12px; padding: 20px 22px; }
+  .hero-grid { display: grid; grid-template-columns: auto auto 1fr; gap: 30px; align-items: end; }
+  .big-f label { display: block; font-size: 12px; color: var(--mute); margin-bottom: 6px; }
+  .stepper { display: flex; align-items: center; background: var(--field); border: 1px solid var(--sep); border-radius: 8px; overflow: hidden; }
+  .stepper button { width: 38px; height: 44px; border: 0; background: none; font-size: 20px; color: var(--ink2); cursor: pointer; }
+  .stepper button:hover { background: var(--group2); color: var(--ink); }
+  .stepper input[type=number] { width: 60px; text-align: center; border: 0; background: none; font: 700 24px var(--round); padding: 0; -moz-appearance: textfield; }
+  .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .stepper input:focus { box-shadow: none; }
+  .big-time { font: 700 22px var(--round) !important; height: 46px; padding: 0 12px !important; border-radius: 8px !important; }
+  .toggles { display: flex; flex-direction: column; gap: 12px; justify-self: end; }
+  .switch { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch i { flex: none; width: 38px; height: 22px; border-radius: 99px; background: #48484c; position: relative; transition: background .2s ease; }
+  .switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .2s ease; }
+  .switch input:checked + i { background: var(--green); }
+  .switch input:checked + i::after { transform: translateX(16px); }
+  .switch input:focus-visible + i { outline: 3px solid rgba(10,132,255,.6); outline-offset: 2px; }
+  .switch span b { display: block; font-weight: 500; font-size: 13px; }
+  .switch span em { display: block; font-style: normal; font-size: 12px; color: var(--mute); }
+  .pick-row { margin-top: 22px; }
+  .pick-row label { display: block; font-size: 12px; color: var(--mute); margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; border: 0; background: var(--group2); color: var(--ink); padding: 6px 13px 6px 10px; border-radius: 99px; cursor: pointer; }
+  .chip::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--case); }
+  .chip[data-pick=""]::before, .chip[data-lp=""]::before { display: none; }
+  .chip:hover { background: #3d3d42; }
+  .chip.on { background: var(--ink); color: #1c1c1e; font-weight: 600; }
+  .chip.off:not(.on) { opacity: .5; }
+  .hero-foot { display: flex; align-items: center; gap: 20px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--sep); }
+  .hero-foot .note { flex: 1; margin: 0; font-size: 12.5px; }
+  .go { display: flex; gap: 10px; }
+  .go-btn { font-size: 14px; font-weight: 600; padding: 9px 20px; border-radius: 8px; }
+  .go-btn .play { display: none; }
+  #btnStart:disabled, #btnStop:disabled { display: none; }
+  #btnStop { padding: 9px 18px; border-radius: 8px; font-size: 14px; }
+  .prog { display: none; margin-top: 18px; }
+  .hero.on .prog { display: block; }
+  .prog-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 7px; }
+  .prog-top span { color: var(--mute); }
+  .bar { height: 6px; border-radius: 99px; background: var(--field); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--blue); transition: width .6s ease; }
+  .day { margin-top: 14px; }
+  .make2 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .make2 h2 { font: 600 17px var(--round); }
+  .make2 .hero-grid { grid-template-columns: auto auto; }
+  .make2 .toggles { grid-column: 1 / -1; justify-self: start; flex-direction: row; flex-wrap: wrap; gap: 14px 28px; }
+  .make2 .hero-foot { flex-wrap: wrap; }
+  .make2 .hero + .hero .hero-foot { flex-direction: column; align-items: stretch; gap: 12px; }
+  .make2 .hero + .hero .hero-foot .go { justify-content: flex-start; }
+  @media (max-width: 1000px) { .make2 { grid-template-columns: 1fr; } }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .slots { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 16px; align-items: end; }
+  .slot { display: flex; align-items: end; gap: 10px; }
+  .slot-ic { display: none; }
+  .slot input[type=number] { width: 60px; }
+  .day:not(.live-on) .slot { opacity: .45; }
+  .sheet td { padding: 11px 14px; }
+  @media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr 1fr; } .toggles { justify-self: start; grid-column: 1 / -1; } .hero-foot { flex-direction: column; align-items: stretch; } }
+  @media (max-width: 700px) { .wrap { grid-template-columns: 1fr; } nav { display: flex; overflow-x: auto; gap: 4px; padding: 8px; } nav a { white-space: nowrap; } section { padding: 22px 18px 60px; } }
+  #earnings td.num, #earnings th.num { white-space: nowrap; }
+  #earnings table { overflow-x: auto; }
+  #channels .tbl { overflow-x: auto; border-radius: 12px; }
+  #channels table { min-width: 860px; }
+  #channels th, #channels td { padding-left: 10px; padding-right: 10px; }
+  #chanRows td:nth-child(3) input { width: 100%; }
+  td.yt div { display: flex; align-items: center; gap: 6px; }
+  .yt-acts { margin-top: 6px; flex-wrap: wrap; gap: 4px 12px !important; }
+  .lnk { border: 0; background: none; padding: 0; color: var(--blue); font-size: 12px; cursor: pointer; }
+  .lnk:hover { text-decoration: underline; } .lnk.del { color: var(--mute); } .lnk.del:hover { color: var(--red); }
+  .row-acts { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+  .btn, .lnk, .pb, .wallbtn { white-space: nowrap; }
+  #chanRows td.yt { min-width: 220px; }
+  .yt-acts { flex-wrap: nowrap !important; }
+  #chanRows td:nth-child(3) input { min-width: 170px; }
+  #chanRows td:nth-child(3) { min-width: 180px; } #chanRows td:nth-child(2) { min-width: 150px; padding-left: 26px; position: relative; }
+
+  /* ---------- the shelf of phones ---------- */
+  .farm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 24px; }
+  .head-acts { display: flex; gap: 8px; } .head-acts #rackState { display: none; }
+  .farm-stats { color: var(--ink2); font-size: 14px; }
+  .farm-stats b { font: 700 14px var(--round); color: var(--ink); }
+  .rack { position: relative; padding: 18px 0 0; margin-bottom: 40px; }
+  .rack-top { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 14px; }
+  .rack-top #rackState { display: none; }
+  .farm { position: relative; display: flex; gap: 38px; flex-wrap: wrap; align-items: flex-start; padding: 0 6px 0; }
+  /* the shelf the phones stand on */
+  .dev { --pw: 206px; position: relative; display: flex; flex-direction: column; align-items: center; width: var(--pw); }
+  .dev::after { content: ""; position: absolute; left: -20px; right: -20px; top: calc(var(--pw) * 2.1444 - 4px); height: 12px; z-index: 0;
+    background: linear-gradient(#4a4036, #2d2620); box-shadow: 0 12px 18px -10px #000; }
+  .phone { z-index: 1; }
+  /* the coloured case is the phone's frame */
+  .phone { position: relative; width: var(--pw); aspect-ratio: 9 / 19.3; border-radius: 42px; padding: 8px;
+    background: var(--case); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), inset 0 -10px 18px rgba(0,0,0,.18), 0 18px 24px -14px rgba(0,0,0,.8);
+    transition: transform .3s ease; }
+  .phone::before, .phone::after { content: ""; position: absolute; width: 3px; border-radius: 2px; background: var(--case); filter: brightness(.8); }
+  .phone::before { left: -3px; top: 84px; height: 44px; }
+  .phone::after { right: -3px; top: 108px; height: 62px; }
+  .scr { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: #000; cursor: pointer; box-shadow: 0 0 0 2px #000; }
+  .scr video, .scr .wall { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background-size: cover; background-position: center; }
+  .scr .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, transparent 18%, transparent 58%, rgba(0,0,0,.7) 100%); }
+  .island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 62px; height: 18px; border-radius: 12px; background: #000; z-index: 3;
+    display: flex; align-items: center; justify-content: flex-end; padding-right: 7px; transition: width .35s ease; }
+  .island b { width: 6px; height: 6px; border-radius: 50%; background: #1d1d22; }
+  .sbar { position: absolute; top: 10px; left: 20px; right: 16px; z-index: 2; display: flex; justify-content: space-between; align-items: center; font: 600 11px var(--text); color: #fff; }
+  .sbar .ic { display: flex; gap: 4px; align-items: center; }
+  .sig { display: flex; gap: 1.5px; align-items: end; height: 9px; } .sig i { width: 2.5px; background: #fff; border-radius: 1px; }
+  .bat { width: 20px; height: 9px; border: 1px solid rgba(255,255,255,.7); border-radius: 3px; padding: 1px; position: relative; }
+  .bat::after { content: ""; position: absolute; right: -3px; top: 2.5px; width: 1.5px; height: 3px; background: rgba(255,255,255,.7); border-radius: 1px; }
+  .bat i { display: block; height: 100%; border-radius: 1px; background: #fff; }
+  .info { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; color: #fff; padding: 10px 11px; border-radius: 24px;
+    background: rgba(30,30,32,.72); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+  .info .nm { font: 700 14px/1.2 var(--round); }
+  .info .hd { font-size: 10.5px; color: rgba(255,255,255,.6); margin-bottom: 5px; }
+  .info .ttl { font-size: 11px; line-height: 1.35; color: rgba(255,255,255,.85); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 7px; }
+  .info .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .info .tags span { font-size: 10px; font-weight: 500; background: rgba(255,255,255,.14); padding: 2px 7px; border-radius: 99px; }
+  .info .tags span.warn { background: var(--amber); color: #3a2400; font-weight: 600; }
+  .work { position: absolute; inset: 0; z-index: 2; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: rgba(0,0,0,.72); color: #fff; text-align: center; padding: 0 18px; }
+  .ring { width: 44px; height: 44px; border-radius: 50%; border: 3px solid rgba(255,255,255,.18); border-top-color: #fff; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .work .stp { font: 700 14px var(--round); }
+  .work .wt { font-size: 11px; color: rgba(255,255,255,.7); line-height: 1.35; }
+  .work .wbar { display: none; }
+  .dev.busy .work { display: flex; }
+  .dev.busy .phone { transform: translateY(-8px); }
+  .dev.busy .island { width: 88px; } .dev.busy .island b { background: var(--green); }
+  .dev.off .scr > :not(.island):not(.offl) { filter: grayscale(1) brightness(.35); }
+  .dev.off .phone { filter: saturate(.25) brightness(.7); }
+  .offl { position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 5px; color: #fff; font: 700 14px var(--round); padding: 0 20px; text-align: center; }
+  .offl em { font: 400 11.5px var(--text); color: rgba(255,255,255,.7); font-style: normal; }
+  .dev.off .offl { display: flex; }
+  /* the limit notice looks like an iPhone notification */
+  .lim { position: absolute; left: 8px; right: 8px; top: 36px; z-index: 3; display: none; padding: 8px 10px; border-radius: 16px;
+    background: rgba(30,30,32,.82); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); color: #fff; font-size: 11px; line-height: 1.3; }
+  .lim b { display: block; font-weight: 600; font-size: 11.5px; }
+  .dev.limit .lim { display: block; }
+  .limitbar { display: none; gap: 12px; align-items: flex-start; margin: 0 0 22px; padding: 14px 16px; border-radius: 12px;
+    background: var(--group); box-shadow: inset 4px 0 0 var(--amber); font-size: 13px; line-height: 1.45; }
+  .limitbar.on { display: flex; }
+  .limitbar { align-items: center; }
+  .limitbar .ico { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--amber); color: #3a2400; display: grid; place-items: center; font: 800 15px var(--round); }
+  .limitbar b.big { font: 600 15px var(--round); }
+  .limitbar small { display: block; color: var(--mute); margin-top: 2px; font-size: 12.5px; }
+  .dock { display: none; }
+  .tag { margin: 30px 0 0; font: 600 13px var(--round); color: var(--ink); text-align: center; }
+  .tag b { font-weight: 600; }
+  .dev.add .phone { background: transparent; box-shadow: none; border: 2px dashed var(--sep); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .dev.add .phone:hover { border-color: var(--mute); }
+  .dev.add .phone::before, .dev.add .phone::after { display: none; }
+  .dev.add .plus { text-align: center; color: var(--mute); font-size: 12px; } .dev.add .plus b { display: block; font: 300 40px/1 var(--round); color: var(--ink2); margin-bottom: 6px; }
+  .dev.add .tag { color: var(--mute); font-weight: 500; }
+
+  /* phone buttons sit on the shelf */
+  .pbtns { position: relative; z-index: 2; display: flex; gap: 6px; margin-top: 26px; }
+  .pb { height: 26px; padding: 0 10px; border-radius: 6px; border: 0; background: var(--group2); color: var(--ink); cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 5px; }
+  .pb:hover:not(:disabled) { background: #444449; }
+  .pb:disabled { opacity: .4; cursor: default; }
+  .pb.pw.on { color: var(--green); } .pb.pw:not(.on) { color: var(--mute); }
+  .dev .pbtns + .tag { margin-top: 10px; }
+  .wallbtn { background: var(--group2); border: 0; color: var(--ink); border-radius: 6px; font-size: 12px; padding: 4px 11px; cursor: pointer; }
+  .wallbtn:hover { background: #444449; }
+  .rack.wall { position: fixed; inset: 0; z-index: 50; margin: 0; }
+  .rack:fullscreen, .rack.wall { background: var(--window); padding: 30px 50px; overflow: auto; display: flex; flex-direction: column; }
+  .rack:fullscreen .farm, .rack.wall .farm { justify-content: center; align-content: center; flex: 1; gap: 50px; }
+  .rack:fullscreen .dev, .rack.wall .dev { --pw: 270px; } .rack:fullscreen .phone, .rack.wall .phone { border-radius: 52px; }
+  .rack:fullscreen .scr, .rack.wall .scr { border-radius: 43px; }
+
+  /* the phone sheet */
+  #phoneDlg .dlg { width: min(860px, 94vw); display: grid; grid-template-columns: 240px 1fr; gap: 30px; padding: 26px; }
+  #phoneDlg .dev { --pw: 240px; } #phoneDlg .dev::after { display: none; }
+  #phoneDlg .pbtns, #phoneDlg .tag { display: none; }
+  #phoneDlg .pd-h { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  #phoneDlg h2 { font: 700 24px/1.15 var(--round); margin: 0; }
+  #phoneDlg .pd-sub { color: var(--mute); font-size: 12px; margin: 4px 0 16px; }
+  .pd-stats { color: var(--ink2); font-size: 13px; margin-bottom: 16px; }
+  .pd-stats b { font: 700 13px var(--round); color: var(--ink); }
+  .pd-box { padding: 14px 0; border-top: 1px solid var(--sep); }
+  .pd-box h4 { margin: 0 0 10px; font: 600 14px var(--round); }
+  .pd-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .pd-recent { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
+  .pd-recent div { aspect-ratio: 9 / 16; border-radius: 8px; background: var(--group2) center / cover; cursor: pointer; outline: 2px solid transparent; outline-offset: 1px; }
+  .pd-recent div:hover, .pd-recent div.on { outline-color: var(--blue); }
+  .pd-x { background: var(--group2); border: 0; color: var(--ink2); width: 26px; height: 26px; border-radius: 50%; font-size: 15px; cursor: pointer; line-height: 1; }
+  @media (max-width: 760px) { #phoneDlg .dlg { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+  /* ---------- humanist pass: text-only sidebar, book-serif titles, warm greys, roomy controls ---------- */
+  html, body { font: 15px/1.5 var(--text); }
+  nav a::before { display: none; }
+  .wrap { grid-template-columns: 220px 1fr; }
+  nav { padding: 22px 14px; }
+  nav a { font-size: 15px; padding: 9px 12px; margin: 2px 0; border-radius: 10px; color: var(--ink2); }
+  nav a:hover { color: var(--ink); background: var(--group); }
+  nav a.cur { background: var(--group2); color: var(--ink); font-weight: 600; }
+  nav a span, nav a.cur span { color: var(--mute); font-size: 13px; }
+  .brand { font: 600 19px var(--title); letter-spacing: 0; }
+  .strip { height: 54px; }
+  .wrap { min-height: calc(100vh - 54px); }
+  h1 { font: 500 34px/1.15 var(--title); letter-spacing: -.2px; margin-bottom: 8px; }
+  h2, .make2 h2 { font: 600 19px var(--text); }
+  h3 { font: 600 19px/1.25 var(--text); margin: 40px 0 14px; }
+  .lede, .note, .farm-stats { font-size: 14.5px; }
+  .note { font-size: 14px; }
+  .farm-stats b, .pd-stats b { font: 600 15px var(--text); }
+
+  /* buttons: one primary look (warm white), one quiet look */
+  .btn { background: var(--ink); color: #161412; height: 40px; padding: 0 20px; border-radius: 10px; font-size: 15px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn.ghost, .wallbtn, .pb, .quit { background: var(--group2); color: var(--ink); box-shadow: none; }
+  .btn.red, #btnStop { background: var(--group2); color: var(--red); }
+  .btn.small { height: 34px; padding: 0 15px; font-size: 14px; border-radius: 9px; }
+  .go-btn, #btnStop { height: 46px; padding: 0 24px; font-size: 16px; border-radius: 12px; }
+  .wallbtn { height: 38px; padding: 0 16px; font-size: 14.5px; border-radius: 10px; font-weight: 500; }
+  .wallbtn:hover, .pb:hover:not(:disabled), .btn.ghost:hover:not(:disabled) { background: #3a3733; filter: none; }
+  .quit { height: 34px; padding: 0 16px; font-size: 14px; border: 0; border-radius: 9px; }
+  .pb { height: 36px; padding: 0 15px; font-size: 14px; border-radius: 10px; }
+  .pbtns { gap: 8px; }
+  .lnk { font-size: 14px; color: var(--ink2); text-decoration: underline; text-decoration-color: var(--sep); text-underline-offset: 3px; }
+  .lnk:hover { color: var(--ink); text-decoration-color: var(--ink2); }
+
+  /* fields */
+  input[type=number], input[type=time], input[type=text], input[type=password], select, textarea { padding: 9px 12px; border-radius: 10px; font-size: 15px; }
+  input:focus, select:focus, textarea:focus { border-color: var(--ink2); box-shadow: 0 0 0 3px rgba(242,237,228,.15); }
+  :focus-visible { outline: 3px solid rgba(242,237,228,.45); }
+  .f label, .big-f label, .pick-row label { font-size: 14px; margin-bottom: 7px; color: var(--ink2); }
+  .stepper button { width: 46px; height: 50px; font-size: 22px; }
+  .big-time { height: 52px; }
+  .slot input[type=number], input[type=number] { width: 84px; }
+  .switch span b { font-size: 15px; } .switch span em { font-size: 13.5px; }
+  .switch i { width: 46px; height: 28px; } .switch i::after { width: 24px; height: 24px; } .switch input:checked + i::after { transform: translateX(18px); }
+
+  /* chips */
+  .chip { padding: 9px 18px 9px 14px; font-size: 15px; gap: 9px; }
+  .chip.on { background: var(--ink); color: #161412; }
+
+  /* cards, tables, banner */
+  .card, .hero { padding: 26px 28px; border-radius: 16px; }
+  table, #channels .tbl { border-radius: 16px; }
+  th { font-size: 13.5px; padding: 13px 14px 11px; }
+  td { padding: 13px 14px; }
+  .limitbar { padding: 16px 20px; border-radius: 14px; box-shadow: inset 4px 0 0 var(--amber); }
+  .limitbar b.big { font: 600 16px var(--text); }
+  .limitbar small { font-size: 14px; }
+  .v .t { font-size: 15px; } .v .m { font-size: 13px; } .v .a { font-size: 13.5px; }
+  .st { font-size: 13.5px; }
+  .v .ctl .btn.small { height: 32px; font-size: 13.5px; }
+  .tag { font: 600 15px var(--text); }
+  .prog-top { font-size: 14.5px; }
+  .bar i { background: var(--ink); }
+  .step h4 { font: 600 17px var(--text); }
+  .step .n { font: 600 15px var(--title); }
+  #phoneDlg h2 { font: 500 28px/1.15 var(--title); }
+
+  #channels table { font-size: 14px; min-width: 0; }
+  #chanRows td:nth-child(2) { min-width: 130px; } #chanRows td:nth-child(3) input { min-width: 140px; }
+  #chanRows td.yt { min-width: 200px; } #chanRows select { max-width: 150px; }
+  #chanRows .stypick img { width: 26px; height: 46px; }
+
+  .v .views { margin-top: 8px; font-size: 14px; color: var(--ink2); display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
+  .v .views .vn { font-family: var(--title); font-size: 22px; color: var(--ink); line-height: 1; }
+  .v .views .vn.muted { font-family: inherit; font-size: 14px; color: var(--mute); }
+  .v .views .vx { flex-basis: 100%; font-size: 12.5px; color: var(--mute); }
+</style>
+</head>
+<body>
+<div class="strip" id="strip">
+  <div class="brand">Flow<i>X</i></div>
+  <div class="lamp" title="Green while FlowX is making videos"><b></b><span id="lampText"></span></div>
+  <div class="now" id="nowLine">Nothing running.</div>
+  <button class="quit" id="btnQuit" title="Stop everything and close FlowX">Quit</button>
+</div>
+
+<div class="wrap">
+  <nav>
+    <a href="#tonight" data-tab="tonight">Phone farm <span id="navTonight"></span></a>
+    <a href="#videos" data-tab="videos">Shorts <span id="navVideos"></span></a>
+    <a href="#long" data-tab="long">5-minute videos <span id="navLong"></span></a>
+    <a href="#channels" data-tab="channels">Channels <span id="navChannels"></span></a>
+    <a href="#earnings" data-tab="earnings">Earnings</a>
+    <a href="#setup" data-tab="setup">Setup <span id="navSetup"></span></a>
+    <a href="/clients" data-tab="clients">Clients &amp; income</a>
+  </nav>
+
+  <div>
+    <!-- TONIGHT -->
+    <section id="tonight">
+      <div class="farm-head">
+        <div><h1>Phone farm</h1><p class="farm-stats" id="farmStats" style="margin:0"></p></div>
+        <div class="head-acts"><span id="rackState"></span><button class="wallbtn" onclick="location.hash='#channels'" title="Add another YouTube channel as a new phone">Add a channel</button><button class="wallbtn" id="btnWall" title="Show only the phones, filling the screen">Full screen</button></div>
+      </div>
+      <div class="limitbar" id="limitBar"></div>
+      <div class="rack">
+        <div class="farm" id="farm"></div>
+      </div>
+      <h3>Make videos now</h3>
+      <div class="make2">
+      <div class="hero" id="hero">
+        <h2>Shorts</h2>
+        <p class="note" style="margin:2px 0 18px">Vertical, under a minute, for the Shorts feed.</p>
+        <div class="hero-grid">
+          <div class="big-f">
+            <label>Shorts per account</label>
+            <div class="stepper"><button type="button" data-step="-1" aria-label="fewer">−</button><input type="number" id="sTotal" min="1" max="30"><button type="button" data-step="1" aria-label="more">+</button></div>
+          </div>
+          <div class="big-f">
+            <label>Stop by</label>
+            <input type="time" id="sStop" class="big-time">
+          </div>
+          <div class="toggles">
+            <label class="switch"><input type="checkbox" id="sSpread"><i></i><span><b>Spread them out</b><em>Space uploads until the stop time</em></span></label>
+            <label class="switch"><input type="checkbox" id="sPublic"><i></i><span><b>Publish public</b><em>Off = upload as private</em></span></label>
+          </div>
+        </div>
+        <div class="pick-row"><label>For which channel</label><div class="chips" id="chanPick"></div></div>
+        <div class="hero-foot">
+          <p class="note" id="planNote"></p>
+          <div class="go">
+            <button class="btn go-btn" id="btnStart">Make Shorts</button>
+            <button class="btn red" id="btnStop" disabled>Stop</button>
+          </div>
+        </div>
+        <div class="prog" id="prog"><div class="prog-top"><b id="progText">Working…</b><span id="progStep"></span></div><div class="bar"><i id="progBar"></i></div></div>
+      </div>
+      <div class="hero">
+        <h2>5-minute videos</h2>
+        <p class="note" style="margin:2px 0 18px">Wide, with chapters and a thumbnail. About 10 minutes each, one channel at a time.</p>
+        <div class="pick-row" style="margin-top:0"><label>For which channels</label><div class="chips" id="longPick2"></div></div>
+        <div class="pick-row"><label for="longTopic2">Topic</label><input type="text" id="longTopic2" style="width:100%"></div>
+        <div class="hero-foot"><p class="note" id="longNote2"></p><div class="go"><button class="btn go-btn" id="btnLong2">Make 5-minute videos</button></div></div>
+      </div>
+      </div>
+
+      <div class="card day">
+        <div class="card-head">
+          <div><h2>Every day</h2><p class="note" id="dNote" style="margin:2px 0 0"></p></div>
+          <label class="switch solo"><input type="checkbox" id="dOn"><i></i></label>
+        </div>
+        <div class="slots">
+          <div class="slot"><span class="slot-ic">☀︎</span><div class="f"><label>Morning</label><input type="time" id="dT1"></div><div class="f"><label>Per account</label><input type="number" id="dN1" min="1" max="20"></div></div>
+          <div class="slot"><span class="slot-ic">◐</span><div class="f"><label>Afternoon</label><input type="time" id="dT2"></div><div class="f"><label>Per account</label><input type="number" id="dN2" min="1" max="20"></div></div>
+          <div class="slot gap"><div class="f"><label>Most per account a day</label><input type="number" id="dCap" min="1" max="20" style="width:70px"></div><div class="f"><label>Minutes between videos</label><input type="number" id="dGap" min="0" max="240"></div></div>
+        </div>
+      </div>
+
+      <h3>This run</h3>
+      <table class="sheet">
+        <thead><tr><th>#</th><th>Channel</th><th>Video</th><th>Status</th><th></th></tr></thead>
+        <tbody id="sheet"></tbody>
+      </table>
+      <details><summary>Show the full log</summary><div id="log"></div></details>
+    </section>
+
+    <!-- VIDEOS -->
+    <section id="videos">
+      <h1>Shorts</h1>
+      <p class="lede">Every Short FlowX has made, newest first. Click a picture to watch. Videos uploaded more than 10 days ago are deleted from this Mac to save space; they stay on YouTube.</p>
+      <div class="filter"><select id="vFilter"><option value="">All channels</option></select><span class="note" id="vCount"></span>
+        <button class="btn small ghost" id="btnClip" style="margin-left:auto">Clip a YouTube video</button><button class="btn small" id="btnOwn">Use my own script</button></div>
+      <p class="note" id="vJobs"></p>
+      <div class="grid" id="vgrid"></div>
+    </section>
+
+    <!-- 5-MINUTE VIDEOS -->
+    <section id="long">
+      <h1>5-minute videos</h1>
+      <p class="lede">Wide videos with chapters, made for laptops and TVs, where long videos get most of their watch time. Each one takes about 10 minutes to make, one channel at a time, and uploads when it's done.</p>
+      <div class="hero">
+        <div class="pick-row" style="margin-top:0"><label>For which channels</label><div class="chips" id="longPick"></div></div>
+        <div class="pick-row"><label for="longTopic">Topic</label><input type="text" id="longTopic" style="width:100%;max-width:560px"></div>
+        <div class="hero-foot"><p class="note" id="longNote"></p><div class="go"><button class="btn go-btn" id="btnLong">Make 5-minute videos</button></div></div>
+      </div>
+      <h3>Made so far</h3>
+      <div class="grid" id="lgrid"></div>
+    </section>
+
+    <!-- CHANNELS -->
+    <section id="channels">
+      <h1>Channels</h1>
+      <p class="lede">Give every channel its own niche, so no two channels post the same kind of video. Switch one off to leave it out of the runs.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>On</th><th>Channel</th><th>Niche</th><th>Style</th><th>YouTube</th><th class="num">Uploaded</th><th class="num">Waiting</th><th></th></tr></thead>
+        <tbody id="chanRows"></tbody>
+      </table></div>
+
+      <h3>Add a channel</h3>
+      <div class="controls">
+        <div class="f"><label>Name (replaced by the real one when you Connect)</label><input type="text" id="nName" placeholder="My channel" size="22"></div>
+        <div class="f" style="flex:1;min-width:260px"><label>Niche: what every video on it is about</label><input type="text" id="nNiche" placeholder="strange true facts about ocean animals" style="width:100%"></div>
+        <div class="f"><label>Style</label><select id="nStyle"><option value="">different from the others</option></select></div>
+        <button class="btn" id="btnAdd">Add</button>
+      </div>
+      <p class="err" id="addErr"></p>
+      <h3>Video styles</h3>
+      <p class="note" style="margin-top:0">Every channel gets its own animated look, drawn by code: no pictures or keys needed. New channels get a style nobody else uses; change it any time in the Style column. Claude writes each script to fit the style (POV scripts ask the viewer to choose, Town Fable tells a little story, What If walks through a scenario).</p>
+      <div class="styles" id="styleGrid"></div>
+      <p class="note">To add one of your YouTube channels: type its niche, press Add, then press <b>Connect</b> on the new row and choose that channel on Google's screen. FlowX copies its real name and handle. One Google account can own many channels: make extra ones at youtube.com → your picture → Settings → Add or manage channels.</p>
+    </section>
+
+    <!-- EARNINGS -->
+    <section id="earnings">
+      <h1>Earnings</h1>
+      <p class="lede">Views, subscribers and money for every connected channel. YouTube Analytics runs 2–3 days behind (and longer for new channels), so until it catches up the views come from the live counters under each video. Money shows once a channel is in the Partner Program.</p>
+      <div class="row" style="margin-bottom:14px"><select id="eDays"><option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="90">Last 90 days</option></select><button class="btn" id="btnEarn">Get numbers</button></div>
+      <table>
+        <thead><tr><th>Channel</th><th class="num">Subscribers</th><th class="num">New subs</th><th class="num">Views</th><th class="num">All-time views</th><th class="num">Watch hours</th><th class="num">Revenue</th><th class="num">Lifetime $</th></tr></thead>
+        <tbody id="earnRows"><tr class="empty"><td colspan="8">Press Get numbers to ask YouTube.</td></tr></tbody>
+      </table>
+    </section>
+
+    <!-- SETUP -->
+    <section id="setup">
+      <h1>Setup</h1>
+      <p class="lede">Two free keys, done once. Both stay on this Mac.</p>
+
+      <div class="step" id="stepGoogle">
+        <div class="n">1</div>
+        <div>
+          <h4>YouTube: a Google key, for uploading and earnings</h4>
+          <ol>
+            <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank">Google Cloud</a> and create a project called FlowX.</li>
+            <li>In <a href="https://console.cloud.google.com/apis/library" target="_blank">APIs &amp; Services → Library</a>, enable <b>YouTube Data API v3</b> and <b>YouTube Analytics API</b>.</li>
+            <li>Open <a href="https://console.cloud.google.com/auth/overview" target="_blank">Google Auth Platform</a> and press <b>Get started</b>: any app name, your email, <b>External</b>, then Create. Under <b>Audience → Test users</b>, add the Google account(s) that own your channels.</li>
+            <li>Open <a href="https://console.cloud.google.com/auth/clients" target="_blank">Clients</a> → <b>Create client</b> → Application type <b>Desktop app</b> → Create. In the box that pops up, press <b>Download JSON</b> straight away (Google only shows the secret once).</li>
+            <li>Choose that file here:</li>
+          </ol>
+          <div class="row"><input type="file" id="gFile" accept=".json,application/json"><button class="btn" id="btnGoogle">Save key</button><span class="st" id="gState"></span></div>
+          <p class="err" id="gErr"></p>
+        </div>
+      </div>
+
+      <div class="step" id="stepAi">
+        <div class="n">2</div>
+        <div>
+          <h4>The AI that writes the scripts: a free Gemini key</h4>
+          <ol>
+            <li>Open <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a> and sign in.</li>
+            <li>Press <b>Create API key</b> and copy it.</li>
+            <li>Paste it here. FlowX sends Gemini one short test message to check it.</li>
+          </ol>
+          <div class="row"><input type="password" id="gemKey" placeholder="Gemini API key" size="44"><button class="btn" id="btnGem">Save and test</button><span class="st" id="gemState"></span></div>
+          <p class="err" id="gemErr"></p>
+          <p class="note">Have a Claude plan with the <code>claude</code> command installed instead? Skip this; FlowX uses Claude when no Gemini key is saved.</p>
+        </div>
+      </div>
+
+      <div class="step" id="stepCf">
+        <div class="n">3</div>
+        <div>
+          <h4>Optional: a Cloudflare key, only for the Picture slideshow style</h4>
+          <ol>
+            <li>Make a free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank">Cloudflare</a>.</li>
+            <li>Open <b>AI → Workers AI</b>, click <b>Use REST API</b>, then <b>Create a Workers AI API token</b>. Copy the token and the Account ID shown there.</li>
+            <li>Paste both here. FlowX makes one test picture to check them.</li>
+          </ol>
+          <div class="row"><input type="text" id="cfAcc" placeholder="Account ID" size="34"><input type="password" id="cfTok" placeholder="API token" size="34"><button class="btn" id="btnCf">Save and test</button><span class="st" id="cfState"></span></div>
+          <p class="err" id="cfErr"></p>
+          <p class="note">Animated styles don't need this. Free tier: about 170 pictures a day.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="n">4</div>
+        <div>
+          <h4>Ask YouTube to lift the upload limits</h4>
+          <p style="margin:4px 0">YouTube only lets each channel upload so many videos a day. When a channel reaches its limit, FlowX keeps making its videos and uploads them at the next run. To raise the limits, fill in Google's free <a href="https://support.google.com/youtube/contact/yt_api_form" target="_blank">YouTube API audit and quota extension form</a> for this project.</p>
+        </div>
+      </div>
+
+      <div class="step" id="stepTools">
+        <div class="n">5</div>
+        <div><h4>On this Mac</h4><div id="tools" class="row"></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog id="phoneDlg"><div class="dlg">
+  <div id="pdPhone"></div>
+  <div>
+    <div class="pd-h"><div><h2 id="pdName"></h2><div class="pd-sub" id="pdSub"></div></div><button class="pd-x" id="pdClose" aria-label="Close">✕</button></div>
+    <div class="pd-stats" id="pdStats"></div>
+    <div class="pd-box"><h4>Make videos on this phone</h4>
+      <div class="pd-row"><div class="stepper"><button type="button" id="pdMinus">−</button><input type="number" id="pdN" min="1" max="20" value="1"><button type="button" id="pdPlus">+</button></div>
+      <button class="btn go-btn" id="pdGo">Make now</button><button class="btn red" id="pdStop">Stop</button></div>
+      <p class="note" id="pdNote" style="margin:10px 0 0"></p></div>
+    <div class="pd-box"><h4>Make a 5-minute video</h4>
+      <div class="pd-row"><input type="text" id="pdTopic" placeholder="Topic (leave empty and Claude picks one)" style="flex:1;min-width:220px">
+      <button class="btn" id="pdLong">Make 5-minute video</button></div>
+      <p class="note" id="pdLongNote" style="margin:8px 0 0">A wide video with chapters and a thumbnail, uploaded when it's done. Takes about 10 minutes.</p></div>
+    <div class="pd-box"><h4>Phone settings</h4>
+      <div class="pd-row"><label class="switch"><input type="checkbox" id="pdOn"><i></i><span><b>Switched on</b><em>Off = left out of daily runs</em></span></label>
+      <div class="f"><label>Video style</label><select id="pdStyle"></select></div>
+      <a class="btn small ghost" id="pdYT" target="_blank">Open on YouTube</a></div></div>
+    <div class="pd-box"><h4>Recent videos</h4><p class="note" style="margin:-6px 0 10px">Click one to play it on the phone.</p><div class="pd-recent" id="pdRecent"></div></div>
+  </div>
+</div></dialog>
+<dialog id="player"><video id="pv" controls autoplay playsinline></video></dialog>
+<dialog id="ownDlg"><div class="dlg" style="width:min(640px,90vw)">
+  <h4 style="font:600 16px var(--serif);margin:0 0 4px">Make a video from your own script</h4>
+  <p class="note" style="margin:0 0 10px">Paste it as you wrote it. Your spoken words are kept exactly; labels like Hook: or Voiceover: are dropped, and a Visual: note guides the animation. Takes about a minute.</p>
+  <div class="row" style="margin-bottom:8px"><label class="note" style="margin:0">Channel</label><select id="ownChan"></select></div>
+  <textarea id="ownText" style="min-height:240px" placeholder="Hook: What if...&#10;&#10;Voiceover: ..."></textarea>
+  <p class="err" id="ownErr"></p>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="ownCancel">Cancel</button><button class="btn" id="ownGo">Make video</button></div>
+</div></dialog>
+<dialog id="clipDlg"><div class="dlg" style="width:min(560px,90vw)">
+  <h4 style="font:600 16px var(--serif);margin:0 0 4px">Clip a YouTube video into Shorts</h4>
+  <p class="note" style="margin:0 0 10px">Paste a link. FlowX reads the video's captions, Claude picks the best 20–58 second moments, and each becomes a vertical Short with word-by-word captions. Only those moments are downloaded, and the downloads are deleted afterwards. The video needs English captions (auto captions are fine).</p>
+  <div class="row" style="margin-bottom:8px"><label class="note" style="margin:0">Channel</label><select id="clipChan"></select>
+    <label class="note" style="margin:0 0 0 12px">Clips</label><input type="number" id="clipCount" min="1" max="8" value="3" style="width:70px"></div>
+  <input type="text" id="clipUrl" placeholder="https://www.youtube.com/watch?v=..." style="width:100%">
+  <label class="check" style="margin-top:10px"><input type="checkbox" id="clipRights"> This is my video, or I have permission to reuse it</label>
+  <p class="note" style="margin:4px 0 0">Reposting other people's videos usually gets a copyright claim or a "reused content" strike, and those channels can't earn.</p>
+  <p class="err" id="clipErr"></p>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="clipCancel">Cancel</button><button class="btn" id="clipGo">Start clipping</button></div>
+</div></dialog>
+<dialog id="scriptDlg"><div class="dlg" style="width:min(720px,92vw);max-height:86vh;overflow:auto">
+  <h4 style="font:600 16px var(--serif);margin:0 0 4px">Script</h4>
+  <p class="note" style="margin:0 0 10px" id="scriptMeta"></p>
+  <label class="note">Title</label><input type="text" id="scTitle" style="width:100%">
+  <label class="note">Description</label><textarea id="scDesc" style="min-height:70px"></textarea>
+  <div id="scScenes"></div>
+  <button class="btn small ghost" id="scAdd">Add scene</button>
+  <p class="err" id="scErr"></p>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="scCancel">Close</button><button class="btn ghost" id="scSave">Save</button><button class="btn" id="scRemake">Save and remake video</button></div>
+</div></dialog>
+<dialog id="topicDlg"><div class="dlg">
+  <h4 style="font:600 16px var(--serif);margin:0 0 4px" id="topicTitle"></h4>
+  <p class="note" style="margin:0 0 10px">One topic per line, used top first. Leave empty and Claude picks inside the niche.</p>
+  <textarea id="topicText"></textarea>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="topicCancel">Cancel</button><button class="btn" id="topicSave">Save</button></div>
+</div></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(url, method = "GET", body) {
+  const opt = {method};
+  if (body instanceof FormData) opt.body = body;
+  else if (body !== undefined) { opt.headers = {"Content-Type": "application/json"}; opt.body = JSON.stringify(body); }
+  const r = await fetch(url, opt);
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (!r.ok && j.ok === undefined) j.ok = false;
+  return j;
+}
+const cls = s => String(s).toLowerCase().replace(/[^a-z]+/g, "-");
+
+/* tabs */
+function showTab() {
+  const t = (location.hash || "#tonight").slice(1);
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("cur", s.id === t));
+  scrollTo(0, 0); requestAnimationFrame(() => scrollTo(0, 0));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("cur", a.dataset.tab === t));
+  if (t === "videos" || t === "long") loadVideos();
+  if (t === "channels") loadChannels();
+  if (t === "setup") loadSetup();
+}
+addEventListener("hashchange", showTab);
+
+
+/* tonight */
+let chans = [], settings = {}, lastSig = "";
+const STEP = {"writing script": "writing the script", "making video": "making the video", "uploading": "uploading", "waiting": "waiting"};
+async function status() {
+  const s = await api("/api/status");
+  $("strip").classList.toggle("on", s.running); $("hero").classList.toggle("on", s.running);
+  $("lampText").textContent = s.running ? "Working" : "Idle";
+  const live = s.sheet.find(r => ["writing", "making", "uploading"].includes(r.status));
+  $("nowLine").textContent = s.running
+    ? (s.step === "waiting" ? `Waiting. Next video at ${s.next_at?.slice(11, 16)}.` : live ? `${live.name} is ${STEP[s.step] || s.step}${live.title ? ": " + live.title : ""}` : STEP[s.step] || s.step)
+      + `. ${s.made} of ${s.planned} made, ${s.uploaded} uploaded${s.held ? ", " + s.held + " waiting" : ""}.`
+    : (s.stop_reason ? `Last run: ${s.stop_reason}. ${s.made} made, ${s.uploaded} uploaded.` : "Nothing running.");
+  $("btnStart").disabled = s.running; $("btnStop").disabled = !s.running;
+  if (s.running) {
+    const planned = s.planned || 0, done = (s.sheet || []).filter(r => ["uploaded", "made", "held"].includes(r.status) || /failed/.test(r.status)).length;
+    $("progText").textContent = planned ? `This run: ${done} of ${planned} Shorts done` : "Starting…";
+    $("progStep").textContent = s.step === "waiting" && s.next_at ? `next video at ${s.next_at.slice(11, 16)}` : (STEP[s.step] || s.step || "");
+    $("progBar").style.width = planned ? Math.max(4, done / planned * 100) + "%" : "4%";
+  }
+  $("navTonight").textContent = s.running ? `${s.made}/${s.planned}` : "";
+  const nextRow = s.step === "waiting" && s.next_at ? s.sheet.find(r => r.status === "queued") : null;
+  const sig = JSON.stringify(s.sheet) + (s.next_at || "");
+  if (sig !== lastSig) {
+    lastSig = sig;
+    $("sheet").innerHTML = s.sheet.length ? s.sheet.map(r => `<tr class="${["writing","making","uploading"].includes(r.status) ? "live" : ""}">
+      <td class="slot">${r.slot}</td><td style="--case:${caseOf(r.channel)}"><span class="chan-dot"></span>${esc(r.name)}</td><td>${esc(r.title) || '<span class="handle">—</span>'}</td>
+      <td><span class="st ${cls(r.status)}">${r === nextRow ? "next at " + s.next_at.slice(11, 16) : esc(r.status)}</span></td>
+      <td>${r.url ? `<a href="${esc(r.url)}" target="_blank">Watch on YouTube</a>` : ""}</td></tr>`).join("")
+      : `<tr class="empty"><td colspan="5">Nothing running. Press <b>Make Shorts</b> and each video shows up here as it's made.</td></tr>`;
+  }
+  const log = $("log"), bottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+  log.textContent = s.log.join("\n") || "Empty.";
+  if (bottom) log.scrollTop = log.scrollHeight;
+  const running = Object.entries(s.jobs || {}).filter(([, v]) => v.startsWith("running"));
+  $("vJobs").textContent = running.map(([k, v]) => `${k}: ${v.replace(/^running:? ?/, "") || "working…"}`).join("; ");
+  drawFarm(s);
+  if (Object.keys(s.jobs || {}).length) { const j = JSON.stringify(s.jobs); if (j !== status.jobs) { status.jobs = j; loadChannels(); loadVideos(); } }
+}
+
+
+/* every channel keeps one case colour, used wherever that channel appears */
+const CASES = ["#ff9f0a", "#5ac8fa", "#ff6482", "#a78bfa", "#63e6be", "#ffd60a", "#ff8a65", "#7aa7ff"];
+const caseOf = id => { const i = chans.findIndex(c => c.id === id); return i < 0 ? "#8e8e93" : CASES[i % CASES.length]; };
+
+/* phone farm: one phone per channel, built once and updated in place so the videos keep playing */
+let farmVids = [];
+async function loadFarmVids() { try { farmVids = (await api("/api/videos")).filter(v => !v.long); } catch (e) {} }   // phones show Shorts only
+const todayTag = () => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+function drawFarm(s) {
+  const farm = $("farm"); if (!farm) return;
+  const sheet = (s && s.sheet) || [], busySt = ["writing", "making", "uploading"];
+  const share = Math.max(1, Math.ceil(6 / Math.max(1, chans.filter(c => c.enabled).length)));
+  const nextRow = s && s.step === "waiting" && s.next_at ? sheet.find(r => r.status === "queued") : null;
+  const now = new Date().toTimeString().slice(0, 5);
+  const ids = chans.map(c => c.id).join(",");
+  if (farm.dataset.ids !== ids) {
+    farm.dataset.ids = ids;
+    farm.innerHTML = chans.map((c, i) => `<div class="dev" data-dev="${c.id}" style="--case:${caseOf(c.id)}">
+      <div class="phone"><div class="scr">
+        <video muted loop playsinline autoplay preload="metadata"></video><div class="wall"></div><div class="shade"></div>
+        <div class="island"><b></b></div>
+        <div class="sbar"><span class="tm">${now}</span><span class="ic"><span class="sig"><i style="height:3px"></i><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span><span class="bat"><i></i></span></span></div>
+        <div class="info"><div class="nm"></div><div class="hd"></div><div class="ttl"></div><div class="tags"></div></div>
+        <div class="work"><div class="ring"></div><div class="stp"></div><div class="wt"></div><div class="wbar"><i></i></div></div>
+        <div class="offl"><span>Offline</span><em></em></div>
+        <div class="lim"><b>Upload limit reached</b><span></span></div>
+      </div></div>
+      <div class="dock"></div>
+      <div class="pbtns"><button class="pb" data-make="${c.id}" title="Make 1 video now for this channel">Make 1</button><button class="pb pw" data-power="${c.id}" title="Switch this phone on or off"></button><button class="pb" data-open="${c.id}" title="Open this phone's controls">Open</button></div>
+      <div class="tag"><b></b></div></div>`).join("")
+;
+  }
+  let busyN = 0, upToday = 0;
+  chans.forEach(c => {
+    const d = farm.querySelector(`[data-dev="${c.id}"]`); if (!d) return;
+    const vids = farmVids.filter(v => v.channel === c.id), latest = vids.find(v => v.video && !v.cleaned) || vids[0];
+    const today = vids.filter(v => v.upload && (v.made || "").startsWith(todayTag())).length; upToday += today;
+    const live = sheet.find(r => r.channel === c.id && busySt.includes(r.status)), queued = sheet.filter(r => r.channel === c.id && r.status === "queued").length;
+    const off = !c.signed_in || !c.enabled; if (live) busyN++;
+    d.classList.toggle("busy", !!live); d.classList.toggle("off", off);
+    const lim = !!(s && s.limit && (s.limit.project || (s.limit.channels || {})[c.id])); d.classList.toggle("limit", lim && !off);
+    const vid = d.querySelector("video"), wall = d.querySelector(".wall");
+    const src = latest && latest.video && !latest.cleaned ? `/media/${latest.channel}/${latest.slug}/video.mp4` : "";
+    if (vid.dataset.src !== src) { vid.dataset.src = src; if (src) { vid.src = src; vid.play().catch(() => {}); } else vid.removeAttribute("src"); }
+    vid.style.display = src ? "" : "none";
+    wall.style.backgroundImage = latest && latest.thumb ? `url('/media/${latest.channel}/${latest.slug}/${latest.thumb}')` : "linear-gradient(160deg,#23232a,#0b0b0d)";
+    d.querySelector(".tm").textContent = now;
+    d.querySelector(".bat i").style.width = Math.min(100, Math.max(8, today / share * 100)) + "%";
+    d.querySelector(".nm").textContent = c.name;
+    d.querySelector(".hd").textContent = (c.youtube && c.youtube.handle) || c.handle || "";
+    d.querySelector(".ttl").textContent = latest ? latest.title : "No videos yet";
+    const next = nextRow && nextRow.channel === c.id ? `next ${s.next_at.slice(11, 16)}` : queued ? `${queued} queued` : "";
+    d.querySelector(".tags").innerHTML = (c.waiting ? `<span class="warn">${c.waiting} waiting</span>` : "") + [`${today} today`, next].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join("");
+    d.querySelector(".lim span").textContent = c.waiting ? `${c.waiting} video${c.waiting === 1 ? "" : "s"} will upload at the next run.` : "Uploads again at the next run.";
+    if (live) { d.querySelector(".stp").textContent = (STEP[s.step] || s.step || "working").replace(/^./, m => m.toUpperCase()) + "…"; d.querySelector(".wt").textContent = live.title || `Video ${live.slot} of ${s.planned}`; }
+    d.querySelector(".offl em").textContent = !c.signed_in ? "Press Connect on Channels" : "Switched off";
+    d.querySelector(".tag b").textContent = c.name;
+    d.querySelector("[data-power]").textContent = c.enabled ? "On" : "Off";
+    d.querySelector("[data-make]").disabled = !!(s && s.running) || off;
+    d.querySelector("[data-power]").classList.toggle("on", c.enabled);
+  });
+  drawLimit(s);
+  drawLong(s);
+  lastFarm = s;
+  if ($("phoneDlg").open) drawPhoneDlg();
+  const online = chans.filter(c => c.signed_in && c.enabled).length;
+  const total = chans.reduce((a, c) => a + (c.uploaded || 0), 0);
+  $("farmStats").innerHTML = `<b>${online}</b> of ${chans.length} phones on${busyN ? `, <b>${busyN}</b> working right now` : ""}. <b>${upToday}</b> Shorts uploaded today, <b>${total}</b> in total.`;
+}
+
+/* YouTube upload limits: a banner over the rack */
+function drawLimit(s) {
+  const L = s && s.limit, bar = $("limitBar"); if (!bar) return;
+  const hm = t => t ? new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  const day = t => { if (!t) return ""; const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? "today" : "tomorrow"; };
+  const names = L && L.channels ? Object.keys(L.channels) : [];
+  if (!L || (!L.project && !names.length)) { bar.classList.remove("on"); return; }
+  const nameOf = id => (chans.find(c => c.id === id) || {}).name || id;
+  const waiting = L.project ? chans.reduce((a, c) => a + (c.waiting || 0), 0) : names.reduce((a, id) => a + (L.channels[id].waiting || 0), 0);
+  const list = names.map(nameOf), joined = list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list.at(-1) : list[0];
+  const title = L.project ? "Every channel has reached today's upload limit"
+    : `${joined} ${list.length > 1 ? "have" : "has"} reached the upload limit`;
+  bar.innerHTML = `<div><b class="big">${esc(title)}</b><small>${waiting === 1 ? "1 video waits and " : waiting ? `${waiting} videos wait and ` : "Its videos "}${L.project ? (waiting === 1 ? "uploads again" : "upload again") : (waiting === 1 ? "goes up" : "go up")}${L.project ? ` at ${hm(L.project_reset)} ${day(L.project_reset)}` : L.next_run ? ` at the ${hm(L.next_run)} run ${day(L.next_run)}` : " at the next run"}. Other channels keep uploading.</small></div>`;
+  bar.classList.add("on");
+}
+
+/* phone controls: per-phone buttons, the control sheet, and the full-screen wall */
+let lastFarm = null, pdId = null, pdPlay = null;
+$("farm").addEventListener("click", async e => {
+  const b = e.target.closest("[data-make],[data-power],[data-open]"), scr = e.target.closest(".scr"), dev = e.target.closest(".dev[data-dev]");
+  if (b?.dataset.make) { await api("/api/start", "POST", { total: 1, channels: [b.dataset.make] }); status(); return; }
+  if (b?.dataset.power) { const c = chans.find(x => x.id === b.dataset.power); await api(`/api/channels/${c.id}`, "PATCH", { enabled: !c.enabled }); await loadChannels(); drawFarm(lastFarm); return; }
+  if ((b?.dataset.open || scr) && dev) openPhone(dev.dataset.dev);
+});
+function openPhone(id) { pdId = id; pdPlay = null; $("pdN").value = 1; drawPhoneDlg(true); $("phoneDlg").showModal(); }
+function drawPhoneDlg(first) {
+  const c = chans.find(x => x.id === pdId); if (!c) return;
+  const s = lastFarm || {}, vids = farmVids.filter(v => v.channel === c.id), running = !!s.running;
+  const mine = (s.sheet || []).filter(r => r.channel === c.id), live = mine.find(r => ["writing", "making", "uploading"].includes(r.status));
+  if (first) {
+    const src = $("farm").querySelector(`[data-dev="${c.id}"]`);
+    $("pdPhone").innerHTML = src ? src.outerHTML.replace(/<div class="pbtns">[\s\S]*?<\/div>/, "") : "";
+    const v = $("pdPhone").querySelector("video"); if (v) { v.muted = false; v.controls = false; v.src = v.dataset.src || ""; v.play().catch(() => {}); }
+    $("pdStyle").innerHTML = styleList.map(x => `<option value="${x.id}" ${x.id === c.style ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+  }
+  const ph = $("pdPhone").querySelector(".dev"); if (ph) { ph.classList.toggle("busy", !!live); ph.classList.toggle("off", !c.signed_in || !c.enabled);
+    if (live) { ph.querySelector(".stp").textContent = (STEP[s.step] || s.step || "working").replace(/^./, m => m.toUpperCase()) + "…"; ph.querySelector(".wt").textContent = live.title || ""; } }
+  $("pdName").textContent = c.name;
+  $("pdSub").textContent = [(c.youtube && c.youtube.handle) || c.handle, c.niche].filter(Boolean).join(", ");
+  const today = vids.filter(v => v.upload && (v.made || "").startsWith(todayTag())).length;
+  $("pdStats").innerHTML = `<b>${c.uploaded || 0}</b> uploaded, <b>${today}</b> today, <b>${c.waiting || 0}</b> waiting.`;
+  $("pdGo").disabled = running || !c.signed_in || !c.enabled; $("pdStop").style.display = running ? "" : "none";
+  $("pdNote").textContent = !c.signed_in ? "This phone isn't connected to YouTube yet: press Connect on Channels." : !c.enabled ? "Switch this phone on first."
+    : live ? `Now ${STEP[s.step] || s.step}${live.title ? ": " + live.title : ""}.` : running ? `A run is going (${s.made}/${s.planned} made). Wait for it or stop it.` : "Makes the videos for this phone only, one after another, and uploads them.";
+  $("pdOn").checked = !!c.enabled;
+  $("pdYT").href = c.youtube && c.youtube.id ? `https://www.youtube.com/channel/${c.youtube.id}` : "#"; $("pdYT").style.display = c.youtube && c.youtube.id ? "" : "none";
+  const rec = vids.slice(0, 6);
+  $("pdRecent").innerHTML = rec.map(v => `<div class="${pdPlay === v.slug ? "on" : ""}" style="background-image:url('/media/${v.channel}/${v.slug}/${v.thumb || "thumb.jpg"}')" data-pslug="${v.slug}" data-pvid="${v.video && !v.cleaned ? 1 : ""}" title="${esc(v.title)}"></div>`).join("") || '<span class="note">No videos yet.</span>';
+}
+$("pdRecent").addEventListener("click", e => {
+  const t = e.target.closest("[data-pslug]"); if (!t) return;
+  const v = farmVids.find(x => x.channel === pdId && x.slug === t.dataset.pslug), ph = $("pdPhone");
+  pdPlay = v.slug; const vid = ph.querySelector("video"), wall = ph.querySelector(".wall");
+  wall.style.backgroundImage = `url('/media/${v.channel}/${v.slug}/${v.thumb || "thumb.jpg"}')`;
+  if (t.dataset.pvid) { vid.style.display = ""; vid.src = `/media/${v.channel}/${v.slug}/video.mp4`; vid.muted = false; vid.play().catch(() => {}); } else { vid.pause(); vid.style.display = "none"; }
+  ph.querySelector(".ttl").textContent = v.title; drawPhoneDlg();
+});
+$("pdMinus").onclick = () => $("pdN").value = Math.max(1, +$("pdN").value - 1);
+$("pdPlus").onclick = () => $("pdN").value = Math.min(20, +$("pdN").value + 1);
+$("pdGo").onclick = async () => { await api("/api/start", "POST", { total: Math.max(1, Math.min(20, +$("pdN").value || 1)), channels: [pdId] }); status(); };
+$("pdLong").onclick = async () => {
+  const r = await api(`/api/channels/${pdId}/long`, "POST", { topic: $("pdTopic").value });
+  if (!r.ok) { $("pdLongNote").textContent = r.error; return; }
+  $("pdTopic").value = ""; $("pdLongNote").textContent = "Started. It shows on the Videos tab when it's done (about 10 minutes)."; status();
+};
+$("pdStop").onclick = async () => { await api("/api/stop", "POST"); status(); };
+$("pdOn").onchange = async () => { await api(`/api/channels/${pdId}`, "PATCH", { enabled: $("pdOn").checked }); await loadChannels(); drawFarm(lastFarm); };
+$("pdStyle").onchange = async () => { await api(`/api/channels/${pdId}`, "PATCH", { style: $("pdStyle").value }); await loadChannels(); };
+const closePd = () => { const v = $("pdPhone").querySelector("video"); if (v) v.pause(); $("phoneDlg").close(); };
+$("pdClose").onclick = closePd;
+$("phoneDlg").addEventListener("click", e => { if (e.target === $("phoneDlg")) closePd(); });
+$("phoneDlg").addEventListener("close", () => { const v = $("pdPhone").querySelector("video"); if (v) v.pause(); });
+// the wall: real full screen where allowed, otherwise the rack fills the window. Esc leaves it.
+const wallLabel = () => { const on = !!document.fullscreenElement || document.querySelector(".rack").classList.contains("wall"); $("btnWall").textContent = on ? "Exit full screen" : "Full screen"; };
+$("btnWall").onclick = async () => {
+  const r = document.querySelector(".rack");
+  if (document.fullscreenElement) await document.exitFullscreen();
+  else if (r.classList.contains("wall")) r.classList.remove("wall");
+  else {
+    if (document.fullscreenEnabled && r.requestFullscreen) r.requestFullscreen().catch(() => {});
+    await new Promise(ok => setTimeout(ok, 350));
+    if (!document.fullscreenElement) r.classList.add("wall");   // full screen not allowed here: fill the window
+  }
+  wallLabel();
+};
+document.addEventListener("fullscreenchange", wallLabel);
+document.addEventListener("keydown", e => { if (e.key === "Escape") { document.querySelector(".rack").classList.remove("wall"); wallLabel(); } });
+
+let picked = null;  // null = all switched-on channels, else a list of channel ids
+function pickedChans() { return picked ? chans.filter(c => picked.includes(c.id)) : chans.filter(c => c.enabled); }
+function drawPick() {
+  const all = !picked;
+  $("chanPick").innerHTML = (chans.length > 1 ? `<button type="button" class="chip ${all ? "on" : ""}" data-pick="">All channels</button>` : "")
+    + chans.map(c => `<button type="button" class="chip ${!all && picked.includes(c.id) ? "on" : ""} ${c.enabled ? "" : "off"}" style="--case:${caseOf(c.id)}" data-pick="${c.id}">${esc(c.name)}</button>`).join("");
+}
+$("chanPick").addEventListener("click", e => {
+  const b = e.target.closest("[data-pick]"); if (!b) return;
+  const id = b.dataset.pick;
+  if (!id) picked = null;
+  else {
+    const cur = picked || [];
+    picked = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id];
+    if (!picked.length) picked = null;
+  }
+  drawPick(); planNote();
+});
+function planNote() {
+  if (window.dayNote && $("dN1").value) dayNote();
+  drawPick();
+  const on = pickedChans();
+  const conn = on.filter(c => c.signed_in).length;
+  const t = +$("sTotal").value || 0;
+  $("planNote").textContent = on.length
+    ? (on.length === 1 ? `${t} Short${t === 1 ? "" : "s"} for ${on[0].name}.` : `${t} Short${t === 1 ? "" : "s"} for each of ${on.length === 2 ? on.map(c => c.name).join(" and ") : "the " + on.length + " channels"}, ${t * on.length} in all, taking turns.`)
+      + (conn < on.length ? ` ${on.length - conn} not connected to YouTube yet, so theirs are only made, not uploaded.` : "")
+    : "No channels switched on. Add one under Channels.";
+}
+
+async function loadSettings() {
+  settings = await api("/api/settings");
+  $("sTotal").value = settings.total_videos; $("sStop").value = settings.stop_at;
+  $("sSpread").checked = settings.spread; $("sPublic").checked = settings.public;
+  const sc = settings.schedule || [["09:00", 3], ["15:00", 3]];
+  $("dOn").checked = !!settings.schedule_on; $("dGap").value = settings.schedule_gap ?? 30; $("dCap").value = settings.daily_cap ?? 7;
+  $("dT1").value = sc[0]?.[0] || "09:00"; $("dN1").value = sc[0]?.[1] || 3;
+  $("dT2").value = sc[1]?.[0] || "15:00"; $("dN2").value = sc[1]?.[1] || 3;
+  dayNote();
+}
+document.querySelectorAll(".stepper button").forEach(b => b.onclick = () => {
+  const i = $("sTotal"); i.value = Math.max(1, Math.min(30, (+i.value || 0) + +b.dataset.step)); i.dispatchEvent(new Event("input"));
+});
+function dayNote() {
+  document.querySelector(".day").classList.toggle("live-on", $("dOn").checked);
+  const n = (+$("dN1").value || 0) + (+$("dN2").value || 0), on = chans.filter(c => c.enabled).length || 1;
+  $("dNote").textContent = !$("dOn").checked ? "Off. Switch it on and FlowX starts these runs by itself (the Mac needs to be awake)."
+    : `${n} Shorts a day for each account (${$("dN1").value} at ${$("dT1").value}, ${$("dN2").value} at ${$("dT2").value}), so ${n * on} a day across ${on} account${on === 1 ? "" : "s"}. `
+      + `No account posts more than ${+$("dCap").value || 7} Shorts a day, counted separately for each; extras wait for tomorrow. 5-minute videos don't count.`;
+}
+let dSaveT;
+["dOn", "dT1", "dN1", "dT2", "dN2", "dGap", "dCap"].forEach(id => $(id).addEventListener("input", () => {
+  dayNote(); clearTimeout(dSaveT);
+  dSaveT = setTimeout(() => api("/api/settings", "POST", {total_videos: +$("sTotal").value || 20, stop_at: $("sStop").value || "07:00",
+    spread: $("sSpread").checked, gap_minutes: settings.gap_minutes, public: $("sPublic").checked,
+    schedule_on: $("dOn").checked, schedule: [[$("dT1").value, +$("dN1").value], [$("dT2").value, +$("dN2").value]],
+    schedule_gap: +$("dGap").value || 0, daily_cap: +$("dCap").value || 7}), 350);
+}));
+let saveT;
+["sTotal", "sStop", "sSpread", "sPublic"].forEach(id => $(id).addEventListener("input", () => {
+  planNote(); clearTimeout(saveT);
+  saveT = setTimeout(() => api("/api/settings", "POST", {total_videos: +$("sTotal").value || 20, stop_at: $("sStop").value || "07:00",
+    spread: $("sSpread").checked, gap_minutes: settings.gap_minutes, public: $("sPublic").checked}), 350);
+}));
+$("btnStart").onclick = async () => {
+  const on = pickedChans(); if (!on.length) return;
+  await api("/api/start", "POST", { channels: on.map(c => c.id), total: Math.max(1, +$("sTotal").value || 1) * on.length }); status();
+};
+$("btnStop").onclick = async () => { if (confirm("Stop tonight's run? The video being made right now is dropped.")) { await api("/api/stop", "POST", {}); status(); } };
+$("btnQuit").onclick = async () => {
+  if (!confirm("Quit FlowX? Anything running stops.")) return;
+  await api("/api/quit", "POST", {});
+  document.body.innerHTML = `<div style="padding:60px;font:500 26px var(--serif)">FlowX is closed. Open the FlowX app to start it again.</div>`;
+};
+
+/* channels */
+let styleList = [];
+async function loadStyles() {
+  styleList = await api("/api/styles");
+  const sel = $("nStyle"), cur = sel.value;
+  sel.innerHTML = `<option value="">different from the others</option>` + styleList.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+  sel.value = cur;
+  $("styleGrid").innerHTML = styleList.map(s => `<div class="sty"><div class="sty-pic ${s.sample ? "has" : ""}" ${s.sample ? `data-sample="${s.id}" title="Play a sample"` : ""}><img src="/styles/${s.id}.jpg" alt="" loading="lazy">${s.sample ? '<span class="sty-play">▶</span><span class="sty-tag">Watch sample</span>' : ""}</div><div><b>${esc(s.name)}</b><span>${esc(s.desc)}</span>${s.used_by.length ? `<em>${esc(s.used_by.join(", "))}</em>` : ""}</div></div>`).join("");
+}
+async function loadChannels() {
+  await loadStyles();
+  chans = await api("/api/channels");
+  $("navChannels").textContent = chans.length || "";
+  $("chanRows").innerHTML = chans.length ? chans.map(c => `<tr data-id="${c.id}">
+    <td><input type="checkbox" data-k="enabled" ${c.enabled ? "checked" : ""}></td>
+    <td style="--case:${caseOf(c.id)}"><span class="chan-dot" style="position:absolute;margin:9px 0 0 -12px"></span><input type="text" data-k="name" value="${esc(c.name)}" style="font-weight:600"><br><input type="text" data-k="handle" value="${esc(c.handle)}" class="handle"></td>
+    <td><input type="text" data-k="niche" value="${esc(c.niche)}"></td>
+    <td><div class="stypick"><img src="/styles/${esc(c.style)}.jpg" alt=""><select data-k="style">${styleList.map(s => `<option value="${s.id}" ${s.id === c.style ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div></td>
+    <td class="yt">${c.signed_in ? `<div><span class="st connected"></span><a href="https://youtube.com/channel/${esc(c.youtube?.id || "")}" target="_blank">${esc(c.youtube?.title || "Connected")}</a></div>
+      <div class="yt-acts">${c.can_edit ? `<button class="lnk" data-act="unlabel" title="Take YouTube's AI label off this channel's animated videos">Remove AI label</button>`
+        : `<button class="btn small" data-act="connect" title="Sign in again so FlowX can remove AI labels, add videos to playlists and post the first comment">Allow edits</button>`}<button class="lnk" data-act="switch" title="Sign in again and pick a different YouTube channel">Switch</button><button class="lnk" data-act="disconnect">Disconnect</button></div>` : '<button class="btn small" data-act="connect">Connect</button>'}</td>
+    <td class="num">${c.uploaded}</td><td class="num">${c.waiting}</td>
+    <td><div class="row-acts"><button class="btn small ghost" data-act="topics">Topics${c.topics?.length ? " (" + c.topics.length + ")" : ""}</button><button class="lnk del" data-act="remove" title="Remove this channel from FlowX">Remove</button></div></td></tr>`).join("")
+    : `<tr class="empty"><td colspan="8">No channels yet. Add your first one below.</td></tr>`;
+  const f = $("vFilter"), cur = f.value;
+  f.innerHTML = `<option value="">All channels</option>` + chans.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  f.value = cur;
+  planNote();
+}
+$("chanRows").addEventListener("change", async e => {
+  const tr = e.target.closest("tr"), k = e.target.dataset.k;
+  if (!tr || !k) return;
+  await api(`/api/channels/${tr.dataset.id}`, "PATCH", {[k]: k === "enabled" ? e.target.checked : e.target.value});
+  loadChannels();
+});
+let topicFor = null;
+$("chanRows").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const id = b.closest("tr").dataset.id, c = chans.find(x => x.id === id);
+  if (b.dataset.act === "connect") {
+    const r = await api(`/api/channels/${id}/connect`, "POST", {});
+    if (!r.ok) alert(r.error); else { b.textContent = "Check your browser…"; b.disabled = true; }
+  } else if (b.dataset.act === "disconnect" || b.dataset.act === "switch") {
+    const sw = b.dataset.act === "switch";
+    if (!confirm(sw ? `Switch ${c.name} to another YouTube channel? You'll sign in to Google again and pick the channel.` : `Disconnect ${c.name} from YouTube? FlowX keeps making its videos but stops uploading them until you Connect again.`)) return;
+    await api(`/api/channels/${id}/disconnect`, "POST", {});
+    if (sw) { const r = await api(`/api/channels/${id}/connect`, "POST", {}); if (!r.ok) alert(r.error); else alert("Check your browser: sign in and choose the channel."); }
+    loadChannels();
+  } else if (b.dataset.act === "unlabel") {
+    if (!confirm(`Remove YouTube's AI label from ${c.name}'s animated videos? Picture-slideshow videos keep it, because those pictures can look real.`)) return;
+    const r = await api(`/api/channels/${id}/unlabel`, "POST", {});
+    if (!r.ok) alert(r.error); else { b.textContent = "Removing…"; b.disabled = true; }
+  } else if (b.dataset.act === "remove") {
+    if (confirm(`Remove ${c.name}? Its YouTube login on this Mac is deleted. Videos already made stay in the folder.`)) { await api(`/api/channels/${id}`, "DELETE"); loadChannels(); }
+  } else if (b.dataset.act === "one") {
+    const r = await api("/api/start", "POST", {total: 1, channel: id});
+    if (!r.ok) alert("Something is already running."); else location.hash = "#tonight";
+  } else if (b.dataset.act === "topics") {
+    topicFor = id; $("topicTitle").textContent = `Topics for ${c.name}`; $("topicText").value = (c.topics || []).join("\n"); $("topicDlg").showModal();
+  }
+});
+$("topicCancel").onclick = () => $("topicDlg").close();
+$("topicSave").onclick = async () => { await api(`/api/channels/${topicFor}`, "PATCH", {topics: $("topicText").value.split("\n")}); $("topicDlg").close(); loadChannels(); };
+$("btnAdd").onclick = async () => {
+  $("addErr").textContent = "";
+  const r = await api("/api/channels", "POST", {name: $("nName").value || "New channel", niche: $("nNiche").value, style: $("nStyle").value});
+  if (!r.ok) { $("addErr").textContent = r.error; return; }
+  ["nName", "nNiche"].forEach(i => $(i).value = ""); loadChannels();
+};
+
+/* videos */
+async function loadVideos() {
+  const every = await api("/api/videos"), f = $("vFilter").value;
+  const all = every.filter(v => !v.long), longs = every.filter(v => v.long);
+  const vs = f ? all.filter(v => v.channel === f) : all;
+  $("navVideos").textContent = all.length || ""; $("navLong").textContent = longs.length || "";
+  $("vCount").textContent = `${vs.length} Short${vs.length === 1 ? "" : "s"}`;
+  $("lgrid").innerHTML = longs.map(videoCard).join("") || `<p class="note">None yet. Pick channels above and press Make 5-minute videos.</p>`;
+  $("vgrid").innerHTML = vs.map(videoCard).join("") || `<p class="note">Nothing yet.</p>`;  loadViews();
+}
+function videoCard(v) {
+  {
+    const pic = v.thumb ? `style="background-image:url('/media/${v.channel}/${v.slug}/${v.thumb}')"` : "";
+    let a = v.upload ? `<a href="https://youtube.com/${v.long ? "watch?v=" : "shorts/"}${esc(v.upload.id)}" target="_blank" title="Watch on YouTube"><span class="st uploaded">${esc(v.upload.privacy)}</span></a>${v.cleaned ? ' <span class="handle" title="Deleted from this Mac to save space; it is still on YouTube">on YouTube only</span>' : ""}`
+      : !v.video ? '<span class="st queued">not made yet</span>'
+      : `<span class="st waiting">waiting</span> <button class="btn small ghost" data-up="${v.channel}/${v.slug}">Upload</button>`;
+    return `<div class="v ${v.long ? "wide" : ""}" tabindex="-1" style="--case:${caseOf(v.channel)}"><div class="pic ${v.thumb ? "" : "none"}" ${pic} data-play="${v.video ? v.channel + "/" + v.slug : ""}"><div class="a ctl">${v.clip ? "" : `<select class="vstyle" data-restyle="${v.channel}/${v.slug}" title="Re-make this video in another style">${styleList.map(x => `<option value="${x.id}" ${x.id === v.style_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`}<button class="btn small ghost" data-script="${v.channel}/${v.slug}">Script</button><button class="btn small ghost del" data-del="${v.channel}/${v.slug}" data-title="${esc(v.title)}" title="Delete from this Mac">Delete</button></div></div>
+      <div class="t">${esc(v.title)}</div><div class="m"><span class="chan-dot"></span>${esc(v.channel_name)}, ${v.made}<br>${v.long ? "5-minute video, " : ""}${v.clip ? "Clip" : v.style ? esc(v.style) : ""}${v.hook != null ? `, hook score ${v.hook}` : ""}</div>${v.upload ? `<div class="views" data-vid="${esc(v.upload.id)}">${viewsText(views[v.upload.id])}</div>` : ""}<div class="a">${a}</div></div>`;
+  }
+}
+/* views from YouTube, under each uploaded video */
+let views = {};
+const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0).replace(/\.0$/, "") + "K" : String(n);
+function viewsText(s) {
+  if (!s) return `<span class="vn muted">… views</span>`;
+  return `<span class="vn">${fmtN(s.views)}</span> view${s.views === 1 ? "" : "s"}<span class="vx">${fmtN(s.likes)} likes, ${fmtN(s.comments)} comments</span>`;
+}
+async function loadViews(fresh) {
+  try { const r = await fetch("/api/views" + (fresh ? "?fresh=1" : "")); if (!r.ok) return; views = await r.json(); } catch (e) { return; }
+  document.querySelectorAll(".views[data-vid]").forEach(el => el.innerHTML = views[el.dataset.vid] ? viewsText(views[el.dataset.vid]) : `<span class="vn muted">no views yet</span>`);
+}
+$("vFilter").onchange = loadVideos;
+async function onGridChange(e) {
+  const sel = e.target.closest("[data-restyle]"); if (!sel) return;
+  const name = sel.options[sel.selectedIndex].text;
+  if (!confirm(`Re-make this video in ${name}? Only this video changes; the channel keeps its style. Takes under a minute.`)) { loadVideos(); return; }
+  const r = await api(`/api/videos/${sel.dataset.restyle}/style`, "POST", {style: sel.value});
+  if (!r.ok) { alert(r.error); loadVideos(); return; }
+  sel.disabled = true; status();
+}
+$("vgrid").addEventListener("change", onGridChange); $("lgrid").addEventListener("change", onGridChange);
+$("styleGrid").addEventListener("click", e => {
+  const smp = e.target.closest("[data-sample]");
+  if (smp) { $("pv").src = `/styles/${smp.dataset.sample}.mp4`; $("player").showModal(); }
+});
+async function onGridClick(e) {
+  const p = !e.target.closest(".ctl") && e.target.closest("[data-play]");
+  if (p && p.dataset.play) { $("pv").src = `/media/${p.dataset.play}/video.mp4`; $("player").showModal(); return; }
+  const sb = e.target.closest("[data-script]");
+  if (sb) { openScript(sb.dataset.script); return; }
+  const d = e.target.closest("[data-del]");
+  if (d) {
+    if (!confirm(`Delete "${d.dataset.title}" from this Mac? The script, voice and video are removed for good. If it's already on YouTube, that copy stays (delete it in YouTube Studio).`)) return;
+    const r = await api(`/api/videos/${d.dataset.del}`, "DELETE"); if (!r.ok) alert(r.error || "Couldn't delete it."); loadVideos(); loadChannels(); return;
+  }
+  const u = e.target.closest("[data-up]");
+  if (u) { const r = await api(`/api/upload/${u.dataset.up}`, "POST", {}); if (!r.ok) alert(r.error); else { u.textContent = "Uploading…"; u.disabled = true; } }
+}
+$("vgrid").addEventListener("click", onGridClick); $("lgrid").addEventListener("click", onGridClick);
+
+/* 5-minute videos */
+let longPicked = null;
+const LONG_PANELS = ["", "2"];   // the 5-minute tab and the Phone farm panel share one state
+function longOn() { return !longPicked ? chans.filter(c => c.enabled) : chans.filter(c => longPicked.includes(c.id)); }
+function drawLong(s) {
+  const all = !longPicked, on = longOn();
+  const job = s && s.jobs ? Object.entries(s.jobs).find(([k]) => k.startsWith("5-minute")) : null;
+  const busy = job && String(job[1]).startsWith("running");
+  const note = busy ? "Working: " + job[1].replace(/^running:? ?/, "")
+    : job && String(job[1]).startsWith("done") ? "Last batch: " + job[1].replace(/^done:? ?/, "").replace(/ \([^;]*\)/g, "")
+    : on.length ? `One video each for ${on.length === 1 ? on[0].name : on.length + " channels"}, about ${on.length * 10} minutes in all.` : "Pick at least one channel.";
+  const chips = (chans.length > 1 ? `<button type="button" class="chip ${all ? "on" : ""}" data-lp="">All channels</button>` : "")
+    + chans.map(c => `<button type="button" class="chip ${!all && longPicked.includes(c.id) ? "on" : ""} ${c.enabled ? "" : "off"}" style="--case:${caseOf(c.id)}" data-lp="${c.id}">${esc(c.name)}</button>`).join("");
+  for (const k of LONG_PANELS) {
+    if (!$("longPick" + k)) continue;
+    if ($("longPick" + k).dataset.sig !== chips) { $("longPick" + k).innerHTML = chips; $("longPick" + k).dataset.sig = chips; }
+    $("longTopic" + k).disabled = on.length !== 1;
+    $("longTopic" + k).placeholder = on.length === 1 ? `Leave empty and Claude picks one for ${on[0].name}` : "Pick one channel to choose its topic";
+    $("btnLong" + k).disabled = busy || !on.length;
+    $("longNote" + k).textContent = note;
+  }
+}
+for (const k of LONG_PANELS) {
+  $("longPick" + k).addEventListener("click", e => {
+    const b = e.target.closest("[data-lp]"); if (!b) return;
+    const id = b.dataset.lp;
+    if (!id) longPicked = null;
+    else { const cur = longPicked || []; longPicked = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; if (!longPicked.length) longPicked = null; }
+    drawLong(lastFarm);
+  });
+  $("btnLong" + k).onclick = async () => {
+    const ids = longOn().map(c => c.id);
+    const r = await api("/api/long", "POST", { channels: ids, topic: ids.length === 1 ? $("longTopic" + k).value : "" });
+    if (!r.ok) { $("longNote" + k).textContent = r.error; return; }
+    LONG_PANELS.forEach(x => $("longTopic" + x).value = ""); status();
+  };
+}
+$("player").addEventListener("click", e => { if (e.target === $("player")) { $("pv").pause(); $("player").close(); } });
+
+/* scripts */
+const sceneRow = (x = {say: "", show: ""}, i) => `<div class="scn" style="border-top:1px solid var(--rule);padding:10px 0;margin-top:10px">
+  <div class="row" style="justify-content:space-between"><span class="note" style="margin:0">Scene ${i + 1}</span><button class="btn small ghost" data-rm>✕</button></div>
+  <textarea class="say" style="min-height:56px;height:76px" placeholder="What the voice says">${esc(x.say)}</textarea>
+  <input type="text" class="show" value="${esc(x.show)}" placeholder="ON-SCREEN HEADLINE (1-4 words)" style="width:100%"></div>`;
+let scriptFor = null;
+async function openScript(key) {
+  scriptFor = key; $("scErr").textContent = "";
+  const s = await api(`/api/videos/${key}/script`);
+  $("scTitle").value = s.title; $("scDesc").value = s.description;
+  $("scriptMeta").textContent = `${s.style}, ${s.own ? "your own script" : "written by Claude"}, ${s.scenes.length} scenes. Changing the words keeps each scene's animation.`;
+  $("scScenes").innerHTML = s.scenes.map(sceneRow).join(""); $("scriptDlg").showModal();
+}
+$("scScenes").addEventListener("click", e => { if (e.target.closest("[data-rm]")) e.target.closest(".scn").remove(); });
+$("scAdd").onclick = () => $("scScenes").insertAdjacentHTML("beforeend", sceneRow(undefined, $("scScenes").children.length));
+$("scCancel").onclick = () => $("scriptDlg").close();
+async function saveScript(remake) {
+  const scenes = [...$("scScenes").querySelectorAll(".scn")].map(r => ({say: r.querySelector(".say").value, show: r.querySelector(".show").value}));
+  const r = await api(`/api/videos/${scriptFor}/script`, "PUT", {title: $("scTitle").value, description: $("scDesc").value, scenes, remake});
+  if (!r.ok) { $("scErr").textContent = r.error || "Couldn't save."; return; }
+  $("scriptDlg").close(); loadVideos();
+}
+$("scSave").onclick = () => saveScript(false);
+$("scRemake").onclick = () => saveScript(true);
+$("btnOwn").onclick = () => {
+  $("ownChan").innerHTML = chans.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.style_name)})</option>`).join("");
+  if ($("vFilter").value) $("ownChan").value = $("vFilter").value;
+  $("ownErr").textContent = ""; $("ownDlg").showModal();
+};
+$("ownCancel").onclick = () => $("ownDlg").close();
+$("ownGo").onclick = async () => {
+  if (!chans.length) { $("ownErr").textContent = "Add a channel first."; return; }
+  const r = await api(`/api/channels/${$("ownChan").value}/own`, "POST", {text: $("ownText").value});
+  if (!r.ok) { $("ownErr").textContent = r.error; return; }
+  $("ownText").value = ""; $("ownDlg").close(); status();
+};
+
+$("btnClip").onclick = () => {
+  $("clipChan").innerHTML = chans.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  if ($("vFilter").value) $("clipChan").value = $("vFilter").value;
+  $("clipErr").textContent = ""; $("clipDlg").showModal();
+};
+$("clipCancel").onclick = () => $("clipDlg").close();
+$("clipGo").onclick = async () => {
+  if (!chans.length) { $("clipErr").textContent = "Add a channel first."; return; }
+  const r = await api(`/api/channels/${$("clipChan").value}/clip`, "POST",
+    {url: $("clipUrl").value, count: +$("clipCount").value || 3, rights: $("clipRights").checked});
+  if (!r.ok) { $("clipErr").textContent = r.error; return; }
+  $("clipUrl").value = ""; $("clipRights").checked = false; $("clipDlg").close(); status();
+};
+
+/* earnings */
+const money = v => v == null ? '<span class="handle" title="Money shows once the channel is in the YouTube Partner Program">not paid yet</span>' : "$" + v.toFixed(2);
+const dash = '<span class="handle">—</span>', n = v => v == null ? dash : v.toLocaleString();
+$("btnEarn").onclick = async () => {
+  $("earnRows").innerHTML = `<tr class="empty"><td colspan="8">Asking YouTube…</td></tr>`;
+  const r = await api(`/api/earnings?days=${$("eDays").value}`);
+  if (!r.rows?.length) { $("earnRows").innerHTML = `<tr class="empty"><td colspan="8">${esc((r.errors || []).join(" ") || "YouTube sent no numbers yet.")}</td></tr>`; return; }
+  const sum = k => r.rows.reduce((a, x) => a + (x[k] || 0), 0), paid = r.rows.filter(x => x.revenue != null);
+  const any = k => r.rows.some(x => x[k] != null), live = r.rows.some(x => x.views_live);
+  const views = x => x.views.toLocaleString() + (x.views_live ? ' <span class="handle" title="Live counter">*</span>' : '');
+  $("earnRows").innerHTML = r.rows.map(x => `<tr><td>${esc(x.channel)}</td><td class="num">${x.subs.toLocaleString()}</td><td class="num">${n(x.subs_gained)}</td>
+      <td class="num">${views(x)}</td><td class="num">${x.lifetime_views.toLocaleString()}</td><td class="num">${n(x.watch_hours)}</td><td class="num">${money(x.revenue)}</td><td class="num">${money(x.revenue_lifetime)}</td></tr>`).join("")
+    + `<tr style="font-weight:700"><td>All channels</td><td class="num">${sum("subs").toLocaleString()}</td><td class="num">${any("subs_gained") ? sum("subs_gained").toLocaleString() : dash}</td><td class="num">${sum("views").toLocaleString()}</td>
+      <td class="num">${sum("lifetime_views").toLocaleString()}</td><td class="num">${any("watch_hours") ? sum("watch_hours").toFixed(1) : dash}</td><td class="num">${paid.length ? money(sum("revenue")) : money(null)}</td><td class="num">${r.rows.some(x => x.revenue_lifetime != null) ? money(sum("revenue_lifetime")) : money(null)}</td></tr>`
+    + (live ? `<tr><td colspan="8" class="handle" style="white-space:normal">* Live counts from the videos posted in this period, because YouTube Analytics hasn't processed these days yet. A dash means YouTube has no number yet, not zero.</td></tr>` : "")
+    + (r.errors.length ? `<tr><td colspan="8" class="err">${esc(r.errors.join(" "))}</td></tr>` : "");
+};
+
+/* setup */
+async function loadSetup() {
+  const s = await api("/api/setup");
+  $("stepGoogle").classList.toggle("done", s.google); $("gState").textContent = s.google ? "saved ✓" : "";
+  $("stepCf").classList.toggle("done", s.cloudflare); $("cfState").textContent = s.cloudflare ? "working ✓" : "";
+  if (s.cf_account_id && !$("cfAcc").value) $("cfAcc").value = s.cf_account_id;
+  const ai = s.gemini || s.claude;
+  $("stepAi").classList.toggle("done", ai); $("gemState").textContent = s.gemini ? "working ✓" : (s.claude ? "using Claude" : "");
+  $("stepTools").classList.toggle("done", ai && s.ffmpeg);
+  $("tools").innerHTML = `<span class="st ${ai ? "connected" : "failed"}">AI: ${s.gemini ? "Gemini ✓" : s.claude ? "Claude ✓" : "missing"}</span><span class="st ${s.ffmpeg ? "connected" : "failed"}">ffmpeg ${s.ffmpeg ? "✓" : "missing"}</span><span class="st connected">voice ✓</span>`;
+  const todo = +!s.google + +!ai;
+  $("navSetup").textContent = todo ? `${todo} left` : "";
+}
+$("btnGoogle").onclick = async () => {
+  $("gErr").textContent = "";
+  if (!$("gFile").files[0]) { $("gErr").textContent = "Choose the downloaded JSON file first."; return; }
+  const fd = new FormData(); fd.append("file", $("gFile").files[0]);
+  const r = await api("/api/setup/google", "POST", fd);
+  if (!r.ok) $("gErr").textContent = r.error; loadSetup();
+};
+$("btnGem").onclick = async () => {
+  $("gemErr").textContent = ""; $("gemState").textContent = "testing…";
+  const r = await api("/api/setup/gemini", "POST", {key: $("gemKey").value});
+  if (!r.ok) { $("gemErr").textContent = r.error; $("gemState").textContent = ""; } else $("gemKey").value = "";
+  loadSetup();
+};
+$("btnCf").onclick = async () => {
+  $("cfErr").textContent = ""; $("cfState").textContent = "testing…";
+  const r = await api("/api/setup/cloudflare", "POST", {account_id: $("cfAcc").value, token: $("cfTok").value});
+  if (!r.ok) { $("cfErr").textContent = r.error; $("cfState").textContent = ""; } else $("cfTok").value = "";
+  loadSetup();
+};
+
+(async () => {
+  await loadSettings(); await loadChannels(); await loadFarmVids(); await loadSetup(); showTab(); status();
+  setInterval(status, 2000);
+  setInterval(() => { loadChannels(); loadFarmVids(); if (location.hash === "#videos" || location.hash === "#long") loadVideos(); }, 20000);
+})();
+</script>
+</body>
+</html>
