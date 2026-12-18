@@ -25,7 +25,7 @@ You bring your own keys: an API key for the AI you like (**Claude, ChatGPT or Ge
 
 ```bash
 brew install python@3.12 node ffmpeg
-git clone https://github.com/<your-name>/FlowX.git ~/FlowX
+git clone https://github.com/povvv999/FlowX.git ~/FlowX
 cd ~/FlowX
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
