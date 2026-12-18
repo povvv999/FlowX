@@ -6,6 +6,11 @@ Tonight (run sheet + start/stop), Videos, Channels (add, connect YouTube, niche,
 """
 import datetime as dt, json, os, re, shutil, subprocess, sys, threading
 
+if sys.platform == "win32" and not sys.flags.utf8_mode and __name__ == "__main__":
+    # Windows: run in UTF-8 mode (and pass it to every step) so translations and emoji read and write correctly
+    os.environ["PYTHONUTF8"] = "1"
+    sys.exit(subprocess.call([sys.executable, "-X", "utf8", *sys.argv]))
+
 from flask import Flask, abort, jsonify, request, send_from_directory
 
 import channels
@@ -186,7 +191,7 @@ def plan_channel():
     sty = "\n".join(f"- {x['id']}: {x['desc']}" for x in styles.STYLES
                      if x["id"] != "photo" or channels.secrets().get("cf_api_token"))
     try:
-        txt = ai.ask_with(name, "" if name == "cli" else ai.key_for(name), PLAN_PROMPT.format(idea=idea, others=others, styles=sty))
+        txt = ai.ask_with(name, "" if name in ("cli", "ollama") else ai.key_for(name), PLAN_PROMPT.format(idea=idea, others=others, styles=sty))
         m = re.search(r"\{.*\}", re.sub(r"^```(json)?|```$", "", txt.strip(), flags=re.M), re.S)
         p = json.loads(m.group(0))
     except ai.AIError as e:
@@ -350,7 +355,9 @@ def setup():
     import ai
     cur = ai.current()
     return jsonify(claude=bool(shutil.which("claude")), ai=cur,
-                   ai_label=("Claude (claude command)" if cur == "cli" else ai.PROVIDERS[cur]["label"]) if cur else "",
+                   ai_label=({"cli": "Claude (claude command)", "ollama": f"Ollama ({sec.get('ollama_model', '')})"}.get(cur)
+                             or ai.PROVIDERS[cur]["label"]) if cur else "",
+                   ollama_models=ai.ollama_models(), ollama_model=sec.get("ollama_model", ""),
                    ai_keys={n: bool(ai.key_for(n, sec)) for n in ai.PROVIDERS},
                    ffmpeg=bool(shutil.which("ffmpeg")),
                    google=os.path.exists(os.path.join(ROOT, "client_secret.json")),
@@ -407,8 +414,20 @@ def setup_ai():
         sec["ai"] = "cli"
         channels.save_secrets(sec)
         return jsonify(ok=True)
+    if name == "ollama":
+        model = (b.get("model") or "").strip()
+        if not model:
+            return jsonify(ok=False, error="Pick a model. No models? Install Ollama from ollama.com, then run: ollama pull qwen3:8b"), 400
+        try:
+            ai.ask_with("ollama", model, 'Reply with only this JSON: {"ok": true}')
+        except ai.AIError as e:
+            return jsonify(ok=False, error=str(e)[:400]), 400
+        sec = channels.secrets()
+        sec.update({"ai": "ollama", "ollama_model": model})
+        channels.save_secrets(sec)
+        return jsonify(ok=True)
     if name not in ai.PROVIDERS:
-        return jsonify(ok=False, error="Pick Claude, ChatGPT or Gemini."), 400
+        return jsonify(ok=False, error="Pick Claude, ChatGPT, Gemini or Ollama."), 400
     key = key or ai.key_for(name, sec)  # no new key: switch to the one already saved
     if len(key) < 20:
         return jsonify(ok=False, error=f"Paste your {ai.PROVIDERS[name]['label']} API key."), 400

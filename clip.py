@@ -20,6 +20,9 @@ import channels  # noqa: E402
 W, H = 1080, 1920
 FONT = "/System/Library/Fonts/Supplemental/Arial Black.ttf"
 FONT2 = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+if not os.path.exists(FONT):  # Windows / Linux
+    from make_video import find_font
+    FONT, FONT2 = find_font(FONT), find_font(FONT2)
 YELLOW = (255, 225, 77)
 
 PICK_PROMPT = """You pick the best moments of a YouTube video to post as separate YouTube Shorts.

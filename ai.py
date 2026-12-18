@@ -3,6 +3,7 @@
     claude   Claude by Anthropic: an API key from console.anthropic.com
     openai   ChatGPT by OpenAI:  an API key from platform.openai.com
     gemini   Gemini by Google:   an API key from aistudio.google.com
+    ollama   a model running on this computer with Ollama (ollama.com): free, no key
     cli      the `claude` command (a Claude plan, no key)
 
 secrets.json holds "ai" (which one) and "<name>_api_key". The env vars ANTHROPIC_API_KEY, OPENAI_API_KEY and
@@ -24,6 +25,18 @@ class AIError(Exception):
     pass
 
 
+def ollama_url():
+    return (os.environ.get("OLLAMA_HOST") or channels.secrets().get("ollama_url") or "http://127.0.0.1:11434").rstrip("/")
+
+
+def ollama_models():
+    """Models installed in Ollama on this computer, or [] if Ollama isn't running."""
+    try:
+        return [m["name"] for m in _get(ollama_url() + "/api/tags", {}).get("models", [])]
+    except Exception:
+        return []
+
+
 def key_for(name, sec=None):
     sec = sec if sec is not None else channels.secrets()
     return (os.environ.get(PROVIDERS[name]["env"]) or sec.get(f"{name}_api_key") or "").strip()
@@ -37,6 +50,8 @@ def current():
         return pick
     if pick == "cli" and shutil.which("claude"):
         return "cli"
+    if pick == "ollama" and sec.get("ollama_model"):
+        return "ollama"
     for name in PROVIDERS:
         if key_for(name, sec):
             return name
@@ -45,7 +60,7 @@ def current():
 
 def _post(url, headers, body):
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={**headers, "Content-Type": "application/json"})
-    return json.load(urllib.request.urlopen(req, timeout=300))
+    return json.load(urllib.request.urlopen(req, timeout=900))
 
 
 def _get(url, headers):
@@ -105,6 +120,21 @@ def _error_text(e):
 
 def ask_with(name, key, prompt):
     """One message to one AI with one key. Returns the reply text, or raises AIError with a readable reason."""
+    if name == "ollama":
+        model = key or channels.secrets().get("ollama_model") or ""
+        if not model:
+            raise AIError("Pick an Ollama model on the Setup page.")
+        try:
+            d = _post(ollama_url() + "/api/chat", {}, {"model": model, "stream": False, "options": {"num_ctx": 16384},
+                                                     "messages": [{"role": "user", "content": prompt}]})
+        except urllib.error.HTTPError as e:
+            raise AIError(f"Ollama said no ({e.code}): {_error_text(e)}")
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            raise AIError(f"Couldn't reach Ollama at {ollama_url()}. Is the Ollama app running? ({e})")
+        txt = re.sub(r"<think>.*?</think>", "", d.get("message", {}).get("content", ""), flags=re.S)
+        if not txt.strip():
+            raise AIError("Ollama sent an empty reply")
+        return txt
     if name == "cli":
         r = subprocess.run(["claude", "-p", prompt, "--output-format", "text", "--tools", ""],
                            capture_output=True, text=True, timeout=300)
@@ -149,9 +179,9 @@ def ask(prompt):
     """Ask whichever AI is set up. Exits with a readable message when none is, or when it fails."""
     name = current()
     if not name:
-        sys.exit("No AI is set up. Open the Setup page and paste a Claude, ChatGPT or Gemini API key.")
+        sys.exit("No AI is set up. Open the Setup page and pick Claude, ChatGPT, Gemini or Ollama.")
     try:
-        return ask_with(name, "" if name == "cli" else key_for(name), prompt)
+        return ask_with(name, "" if name in ("cli", "ollama") else key_for(name), prompt)
     except AIError as e:
         sys.exit(str(e))
 

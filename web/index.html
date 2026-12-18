@@ -615,9 +615,11 @@
               <option value="claude">Claude (Anthropic)</option>
               <option value="openai">ChatGPT (OpenAI)</option>
               <option value="gemini">Gemini (Google, has a free tier)</option>
+              <option value="ollama">Ollama (free, runs on this computer)</option>
               <option value="cli">Claude plan, using the claude command (no key)</option>
             </select>
             <input type="password" id="aiKey" placeholder="API key" size="40">
+            <select id="aiModel" style="display:none"></select>
             <button class="btn" id="btnAi">Save and test</button><span class="st" id="aiState"></span>
           </div>
           <p class="note" id="aiWhere"></p>
@@ -1279,7 +1281,7 @@ async function loadSetup() {
   const ai = !!s.ai;
   $("stepAi").classList.toggle("done", ai); $("aiState").textContent = ai ? `using ${s.ai_label} ✓` : "";
   if (s.ai && !$("aiPick").dataset.touched) { $("aiPick").value = s.ai; aiWhere(); }
-  window._aiKeys = s.ai_keys || {};
+  window._aiKeys = s.ai_keys || {}; window._ollama = s.ollama_models || []; window._ollamaPick = s.ollama_model; aiWhere();
   $("stepTools").classList.toggle("done", ai && s.ffmpeg);
   $("tools").innerHTML = `<span class="st ${ai ? "connected" : "failed"}">AI: ${ai ? s.ai_label + " ✓" : "not set up"}</span><span class="st ${s.ffmpeg ? "connected" : "failed"}">ffmpeg ${s.ffmpeg ? "✓" : "missing"}</span><span class="st connected">voice ✓</span>`;
   const todo = +!s.google + +!ai;
@@ -1296,18 +1298,22 @@ const AI_WHERE = {
   claude: 'Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a> → API keys → Create key.',
   openai: 'Get a key at <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> → API keys → Create new secret key.',
   gemini: 'Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a> → Create API key.',
-  cli: 'Needs Claude Code installed and signed in on this Mac. No key needed.',
+  cli: 'Needs Claude Code installed and signed in on this computer. No key needed.',
+  ollama: 'Install <a href="https://ollama.com/download" target="_blank">Ollama</a>, then in a terminal run <code>ollama pull qwen3:8b</code> (or any model) and pick it here. Bigger models write better scripts but are slower.',
 };
 function aiWhere() {
   const v = $("aiPick").value;
   $("aiWhere").innerHTML = AI_WHERE[v] + ((window._aiKeys || {})[v] ? " A key is already saved; leave the box empty to keep it." : "");
-  $("aiKey").style.display = v === "cli" ? "none" : "";
+  $("aiKey").style.display = v === "cli" || v === "ollama" ? "none" : "";
+  const ms = window._ollama || [];
+  $("aiModel").style.display = v === "ollama" ? "" : "none";
+  $("aiModel").innerHTML = ms.length ? ms.map(m => `<option${m === window._ollamaPick ? " selected" : ""}>${esc(m)}</option>`).join("") : "<option value=''>No models found: is Ollama running?</option>";
 }
 $("aiPick").onchange = () => { $("aiPick").dataset.touched = 1; aiWhere(); };
 aiWhere();
 $("btnAi").onclick = async () => {
   $("aiErr").textContent = ""; $("aiState").textContent = "testing…";
-  const r = await api("/api/setup/ai", "POST", {ai: $("aiPick").value, key: $("aiKey").value});
+  const r = await api("/api/setup/ai", "POST", {ai: $("aiPick").value, key: $("aiKey").value, model: $("aiModel").value});
   if (!r.ok) { $("aiErr").textContent = r.error; $("aiState").textContent = ""; } else { $("aiKey").value = ""; delete $("aiPick").dataset.touched; }
   loadSetup();
 };

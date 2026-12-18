@@ -12,16 +12,48 @@ You bring your own keys: an API key for the AI you like (**Claude, ChatGPT or Ge
 
 ## What you need
 
-- A Mac (FlowX uses macOS tools for keep-awake and sounds)
-- [Homebrew](https://brew.sh)
+- A Mac or a Windows 10/11 PC
 - Google Chrome
 - An API key for one AI:
   - Claude: [console.anthropic.com](https://console.anthropic.com/settings/keys)
   - ChatGPT: [platform.openai.com](https://platform.openai.com/api-keys)
   - Gemini: [aistudio.google.com](https://aistudio.google.com/apikey) (has a free tier)
+  - Or no key at all: [Ollama](https://ollama.com/download) runs a model on your own computer, free
 - A YouTube channel
 
-## Install
+## Install on Windows
+
+Open **PowerShell** and run these one at a time:
+
+```powershell
+winget install Python.Python.3.12 OpenJS.NodeJS.LTS Gyan.FFmpeg Git.Git Google.Chrome
+```
+
+Close PowerShell and open a new one (so it finds the new tools), then:
+
+```powershell
+git clone https://github.com/povvv999/FlowX.git $HOME\FlowX
+cd $HOME\FlowX
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+cd anim; npm install; cd ..
+```
+
+Download the voice (about 115 MB):
+
+```powershell
+mkdir voices
+curl.exe -L -o voices\en_US-ryan-high.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/en_US-ryan-high.onnx
+curl.exe -L -o voices\en_US-ryan-high.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/en_US-ryan-high.onnx.json
+```
+
+To start FlowX, double-click **start.bat** in the FlowX folder (or run `.venv\Scripts\python app.py`).
+It opens <http://127.0.0.1:8765> in your browser. Keep the black window open while FlowX works; close
+it to stop FlowX.
+
+## Install on a Mac
+
+Install [Homebrew](https://brew.sh) first, then in Terminal:
 
 ```bash
 brew install python@3.12 node ffmpeg
@@ -47,13 +79,25 @@ Start the dashboard:
 .venv/bin/python app.py
 ```
 
-Then open <http://127.0.0.1:8765>.
+Then open <http://127.0.0.1:8765>. Keep the Terminal window open while FlowX works; press Ctrl+C
+to stop it.
+
+## Using Ollama (free, no key)
+
+Install [Ollama](https://ollama.com/download), then download a model, for example:
+
+```bash
+ollama pull qwen3:8b
+```
+
+On the Setup page pick **Ollama** and choose the model. Bigger models write better scripts but need a
+stronger computer and take longer; 8B models need about 8 GB of free memory.
 
 ## Set it up (Setup page)
 
 1. **Google key for YouTube.** The page walks you through it: create a Google Cloud project, turn on
    YouTube Data API v3 and YouTube Analytics API, make a Desktop app client, and upload its JSON file.
-2. **Your AI.** Pick Claude, ChatGPT or Gemini and paste its API key. FlowX sends it one short test
+2. **Your AI.** Pick Claude, ChatGPT or Gemini and paste its API key, or pick Ollama and a model. FlowX sends it one short test
    message to check it. If you have a Claude plan with the `claude` command installed, you can pick
    that instead, with no key.
 3. **Optional Cloudflare key**, only for the Picture slideshow style.
@@ -99,7 +143,7 @@ channels don't look alike.
 | --- | --- |
 | `app.py`, `web/index.html` | the dashboard (127.0.0.1:8765, this Mac only) |
 | `night.py` | runs and schedules the video making |
-| `ai.py` | talks to Claude, ChatGPT or Gemini with your key |
+| `ai.py` | talks to Claude, ChatGPT, Gemini (your key) or Ollama (on your computer) |
 | `write_script.py` | the AI writes each script |
 | `make_video.py`, `make_long.py`, `anim/` | voice, animation and encoding |
 | `upload.py`, `yt_auth.py`, `translate.py`, `earnings.py` | YouTube upload, sign-in, translations, analytics |

@@ -22,6 +22,19 @@ DEFAULTS = {"total_videos": 20, "stop_at": "07:00", "spread": True, "gap_minutes
 MAKE_MINUTES = 3  # rough time to write + render one video, used when spreading
 
 
+def keep_awake():
+    """Stop the computer sleeping during a run. Returns a function that lets it sleep again."""
+    if sys.platform == "darwin":
+        p = subprocess.Popen(["caffeinate", "-i", "-s", "-w", str(os.getpid())])
+        return p.terminate
+    if sys.platform == "win32":
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        return lambda: k.SetThreadExecutionState(0x80000000)
+    return lambda: None
+
+
 def load_settings():
     s = dict(DEFAULTS)
     if os.path.exists(SETTINGS):
@@ -236,7 +249,7 @@ class Night:
         # the channels picked on the Make videos page, otherwise every switched-on channel
         chans = [c for c in channels.load() if c["id"] in only] if only else \
             [c for c in channels.load() if c.get("enabled", True)]
-        awake = subprocess.Popen(["caffeinate", "-i", "-s", "-w", str(os.getpid())])
+        awake = keep_awake()
         try:
             if not chans:
                 self.stop_reason = "no enabled channels - add one in Channels"
@@ -377,5 +390,5 @@ class Night:
                 if r["status"] in ("queued", "writing", "making", "uploading"):
                     r["status"] = "skipped" if r["status"] == "queued" else "stopped"
             self.say(f"night over: {self.made} made, {self.uploaded} uploaded, {self.held} waiting - {self.stop_reason}")
-            awake.terminate()
+            awake()
             self.running, self.step, self.next_at = False, "idle", None

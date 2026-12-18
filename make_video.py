@@ -93,13 +93,30 @@ def chunk_words(wt, max_words=3, max_chars=16):
 
 # ---------------------------------------------------------------- visuals
 
+FONT_FALLBACKS = {  # the same look on Windows and Linux when the Mac font path isn't there
+    "black": ["C:/Windows/Fonts/ariblk.ttf", "C:/Windows/Fonts/arialbd.ttf",
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
+    "bold": ["C:/Windows/Fonts/arialbd.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
+}
+
+
+def find_font(path):
+    if os.path.exists(path):
+        return path
+    kind = "black" if "black" in os.path.basename(path).lower() else "bold"
+    for p in FONT_FALLBACKS[kind] + FONT_FALLBACKS["bold"]:
+        if os.path.exists(p):
+            return p
+    return path
+
+
 _fonts = {}
 
 
 def font(path, size):
     k = (path, size)
     if k not in _fonts:
-        _fonts[k] = ImageFont.truetype(path, size)
+        _fonts[k] = ImageFont.truetype(find_font(path), size)
     return _fonts[k]
 
 
@@ -382,7 +399,7 @@ def node_bin():
     for p in cands:
         if os.access(p, os.X_OK):
             return p
-    sys.exit("Node.js not found: install it (brew install node) so FlowX can draw the animations")
+    sys.exit("Node.js not found: install it from nodejs.org (or brew install node) so FlowX can draw the animations")
 
 
 def render_animated(ep, script, times, total, audio, c, sid):
