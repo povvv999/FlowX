@@ -60,7 +60,11 @@ def main():
     # real people, places or events. Clearly animated styles don't need it; the AI-picture slideshow can
     # look real, so it keeps the label.
     realistic_ai = s.get("style") == "photo"
-    status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": realistic_ai}
+    try:
+        kids = bool(channels.get(account).get("kids"))  # channels made for young children must say so (COPPA)
+    except KeyError:
+        kids = False
+    status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": kids, "containsSyntheticMedia": realistic_ai}
     if "--at" in a:
         status["privacyStatus"] = "private"  # YouTube requires private + publishAt for scheduling
         status["publishAt"] = a[a.index("--at") + 1]
@@ -146,7 +150,11 @@ def after_upload(yt, account, vid, ep, s, long):
         except Exception as e:
             print(f"  playlist skipped: {str(e)[:120]}", flush=True)
     q = (s.get("comment") or "").strip()
-    if q and can_comment(account):
+    try:
+        kids = bool(channels.get(account).get("kids"))
+    except KeyError:
+        kids = False
+    if q and can_comment(account) and not kids:  # comments are off on Made for Kids videos
         try:
             yt.commentThreads().insert(part="snippet", body={"snippet": {"videoId": vid,
                                        "topLevelComment": {"snippet": {"textOriginal": q}}}}).execute()

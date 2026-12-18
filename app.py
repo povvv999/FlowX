@@ -145,6 +145,65 @@ def list_channels():
     return jsonify([channel_view(c) for c in channels.load()])
 
 
+PLAN_PROMPT = """Someone wants a faceless YouTube Shorts channel made by FlowX. Each video is a narrated, animated
+explainer under a minute (a voice reads the script over code-drawn animation; no real footage, no face).
+
+What they asked for, in their own words:
+{idea}
+
+Their other channels (don't overlap with these): {others}
+
+Styles FlowX can animate (id: look):
+{styles}
+
+Turn their idea into a channel plan that will work for this kind of video. Keep their idea; sharpen it into one
+clear niche a viewer can describe in a sentence. If their idea needs real footage, a face, reuploaded clips, or
+breaks YouTube's rules, say so in "note" and steer it to the closest version FlowX can make well.
+
+Reply with ONLY this JSON:
+{{"name": "a short, catchy channel name (max 24 characters, no emoji)",
+  "niche": "one sentence: what every video on the channel is about (max 140 characters)",
+  "audience": "who it is for and what they enjoy (max 120 characters)",
+  "style": "the style id that fits best",
+  "why_style": "one short sentence on why that style fits",
+  "topics": ["10 specific first video topics, each a few words"],
+  "for_kids": true or false (true only if the videos are made for young children),
+  "note": "anything they should know in one or two short sentences, or an empty string"}}"""
+
+
+@app.post("/api/channels/plan")
+def plan_channel():
+    """Let the user's own AI turn a free description into a channel plan (name, niche, audience, style, topics)."""
+    import ai
+    idea = ((request.get_json() or {}).get("idea") or "").strip()[:1500]
+    if len(idea) < 3:
+        return jsonify(ok=False, error="Write a few words about the channel you want."), 400
+    name = ai.current()
+    if not name:
+        return jsonify(ok=False, error="Set up an AI on the Setup page first (Claude, ChatGPT or Gemini)."), 400
+    chs = channels.load()
+    others = "; ".join(f"{c['name']}: {c.get('niche', '')}" for c in chs) or "none"
+    sty = "\n".join(f"- {x['id']}: {x['desc']}" for x in styles.STYLES
+                     if x["id"] != "photo" or channels.secrets().get("cf_api_token"))
+    try:
+        txt = ai.ask_with(name, "" if name == "cli" else ai.key_for(name), PLAN_PROMPT.format(idea=idea, others=others, styles=sty))
+        m = re.search(r"\{.*\}", re.sub(r"^```(json)?|```$", "", txt.strip(), flags=re.M), re.S)
+        p = json.loads(m.group(0))
+    except ai.AIError as e:
+        return jsonify(ok=False, error=str(e)[:400]), 400
+    except Exception:
+        return jsonify(ok=False, error="The AI's answer didn't come back in the right shape. Press Plan it again."), 400
+    plan = {"name": str(p.get("name", "")).strip()[:60] or "New channel",
+            "niche": str(p.get("niche", "")).strip()[:300],
+            "audience": str(p.get("audience", "")).strip()[:200],
+            "style": p.get("style") if p.get("style") in styles.IDS else styles.suggest(styles.of_channel(x) for x in chs),
+            "why_style": str(p.get("why_style", "")).strip()[:200],
+            "topics": [str(t).strip()[:120] for t in (p.get("topics") or []) if str(t).strip()][:15],
+            "for_kids": p.get("for_kids") is True,
+            "note": str(p.get("note", "")).strip()[:600]}
+    return jsonify(ok=True, plan=plan)
+
+
 @app.post("/api/channels")
 def add_channel():
     b = request.get_json() or {}
@@ -156,7 +215,8 @@ def add_channel():
         handle = "@" + handle
     chs = channels.load()
     c = {"id": channels.make_id(name), "name": name, "handle": handle, "niche": niche,
-         "audience": b.get("audience", "").strip()[:200], "enabled": True, "topics": [],
+         "audience": b.get("audience", "").strip()[:200], "enabled": True, "kids": bool(b.get("kids")),
+         "topics": [str(t).strip()[:120] for t in (b.get("topics") or []) if str(t).strip()][:30],
          "style": b["style"] if b.get("style") in styles.IDS else styles.suggest(styles.of_channel(x) for x in chs)}
     chs.append(c)
     channels.save(chs)
@@ -287,7 +347,11 @@ def style_sample(sid):
 @app.get("/api/setup")
 def setup():
     sec = channels.secrets()
-    return jsonify(claude=bool(shutil.which("claude")), gemini=bool(sec.get("gemini_api_key") or os.environ.get("GEMINI_API_KEY")),
+    import ai
+    cur = ai.current()
+    return jsonify(claude=bool(shutil.which("claude")), ai=cur,
+                   ai_label=("Claude (claude command)" if cur == "cli" else ai.PROVIDERS[cur]["label"]) if cur else "",
+                   ai_keys={n: bool(ai.key_for(n, sec)) for n in ai.PROVIDERS},
                    ffmpeg=bool(shutil.which("ffmpeg")),
                    google=os.path.exists(os.path.join(ROOT, "client_secret.json")),
                    cloudflare=bool(sec.get("cf_account_id") and sec.get("cf_api_token")),
@@ -330,22 +394,30 @@ def setup_cloudflare():
     return jsonify(ok=True)
 
 
-@app.post("/api/setup/gemini")
-def setup_gemini():
-    key = ((request.get_json() or {}).get("key") or "").strip()
+@app.post("/api/setup/ai")
+def setup_ai():
+    """Save which AI writes the scripts, and its key after one short test message."""
+    import ai
+    b = request.get_json() or {}
+    name, key = b.get("ai", ""), (b.get("key") or "").strip()
     sec = channels.secrets()
-    if not key:  # empty = remove the key and go back to Claude
-        sec.pop("gemini_api_key", None)
+    if name == "cli":
+        if not shutil.which("claude"):
+            return jsonify(ok=False, error="The claude command isn't installed on this Mac."), 400
+        sec["ai"] = "cli"
         channels.save_secrets(sec)
         return jsonify(ok=True)
+    if name not in ai.PROVIDERS:
+        return jsonify(ok=False, error="Pick Claude, ChatGPT or Gemini."), 400
+    key = key or ai.key_for(name, sec)  # no new key: switch to the one already saved
     if len(key) < 20:
-        return jsonify(ok=False, error="Paste the whole API key from Google AI Studio."), 400
-    r = subprocess.run([sys.executable, "-c", "import sys, write_script; print(write_script.ask_gemini('Reply with the JSON {\"ok\": true}', key=sys.argv[1])[:200])", key],
-                       cwd=ROOT, capture_output=True, text=True, timeout=200)
-    if r.returncode != 0 or "ok" not in r.stdout:
-        return jsonify(ok=False, error="Gemini refused it: " + (r.stderr or r.stdout).strip()[-300:]), 400
+        return jsonify(ok=False, error=f"Paste your {ai.PROVIDERS[name]['label']} API key."), 400
+    try:
+        ai.ask_with(name, key, 'Reply with only this JSON: {"ok": true}')
+    except ai.AIError as e:
+        return jsonify(ok=False, error=str(e)[:400]), 400
     sec = channels.secrets()
-    sec["gemini_api_key"] = key
+    sec.update({"ai": name, f"{name}_api_key": key})
     channels.save_secrets(sec)
     return jsonify(ok=True)
 

@@ -82,6 +82,10 @@
   .btn:disabled { opacity: .4; cursor: default; }
   .spacer { flex: 1; }
   .note { font-size: 12px; color: var(--mute); margin-top: 8px; }
+  .planbox { margin-bottom: 10px; }
+  .planout { padding: 14px 16px; background: var(--group); border-radius: 12px; margin-bottom: 10px; font-size: 14px; line-height: 1.5; }
+  .planout ol { margin: 6px 0 0; padding-left: 20px; columns: 2; column-gap: 28px; }
+  .planout .warn { color: #ffcc66; margin-top: 8px; }
   .err { color: var(--red); font-size: 12px; margin-top: 8px; }
   code { font: 12px ui-monospace, Menlo, monospace; background: var(--group2); padding: 1px 5px; border-radius: 4px; }
 
@@ -549,6 +553,13 @@
       </table></div>
 
       <h3>Add a channel</h3>
+      <div class="controls planbox">
+        <div class="f" style="flex:1;min-width:280px"><label>Describe the channel you want, in your own words (any language)</label>
+          <textarea id="pIdea" rows="3" style="width:100%" placeholder="e.g. short videos teaching kids the ABCs with animals, or scary true stories from old Indian villages"></textarea></div>
+        <button class="btn" id="btnPlan">Plan it with AI</button>
+      </div>
+      <div id="planOut" class="planout" hidden></div>
+      <p class="note" style="margin:6px 0 10px">Your AI turns this into a name, a niche, a style and 10 first topics and fills the form below. Check it, change anything, then press Add.</p>
       <div class="controls">
         <div class="f"><label>Name (replaced by the real one when you Connect)</label><input type="text" id="nName" placeholder="My channel" size="22"></div>
         <div class="f" style="flex:1;min-width:260px"><label>Niche: what every video on it is about</label><input type="text" id="nNiche" placeholder="strange true facts about ocean animals" style="width:100%"></div>
@@ -557,7 +568,7 @@
       </div>
       <p class="err" id="addErr"></p>
       <h3>Video styles</h3>
-      <p class="note" style="margin-top:0">Every channel gets its own animated look, drawn by code: no pictures or keys needed. New channels get a style nobody else uses; change it any time in the Style column. Claude writes each script to fit the style (POV scripts ask the viewer to choose, Town Fable tells a little story, What If walks through a scenario).</p>
+      <p class="note" style="margin-top:0">Every channel gets its own animated look, drawn by code: no pictures or keys needed. New channels get a style nobody else uses; change it any time in the Style column. The AI writes each script to fit the style (POV scripts ask the viewer to choose, Town Fable tells a little story, What If walks through a scenario).</p>
       <div class="styles" id="styleGrid"></div>
       <p class="note">To add one of your YouTube channels: type its niche, press Add, then press <b>Connect</b> on the new row and choose that channel on Google's screen. FlowX copies its real name and handle. One Google account can own many channels: make extra ones at youtube.com → your picture → Settings → Add or manage channels.</p>
     </section>
@@ -597,15 +608,20 @@
       <div class="step" id="stepAi">
         <div class="n">2</div>
         <div>
-          <h4>The AI that writes the scripts: a free Gemini key</h4>
-          <ol>
-            <li>Open <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a> and sign in.</li>
-            <li>Press <b>Create API key</b> and copy it.</li>
-            <li>Paste it here. FlowX sends Gemini one short test message to check it.</li>
-          </ol>
-          <div class="row"><input type="password" id="gemKey" placeholder="Gemini API key" size="44"><button class="btn" id="btnGem">Save and test</button><span class="st" id="gemState"></span></div>
-          <p class="err" id="gemErr"></p>
-          <p class="note">Have a Claude plan with the <code>claude</code> command installed instead? Skip this; FlowX uses Claude when no Gemini key is saved.</p>
+          <h4>The AI that writes your scripts</h4>
+          <p style="margin:4px 0">Use your own key from whichever AI you like. FlowX sends it one short test message to check it.</p>
+          <div class="row">
+            <select id="aiPick">
+              <option value="claude">Claude (Anthropic)</option>
+              <option value="openai">ChatGPT (OpenAI)</option>
+              <option value="gemini">Gemini (Google, has a free tier)</option>
+              <option value="cli">Claude plan, using the claude command (no key)</option>
+            </select>
+            <input type="password" id="aiKey" placeholder="API key" size="40">
+            <button class="btn" id="btnAi">Save and test</button><span class="st" id="aiState"></span>
+          </div>
+          <p class="note" id="aiWhere"></p>
+          <p class="err" id="aiErr"></p>
         </div>
       </div>
 
@@ -1061,11 +1077,29 @@ $("chanRows").addEventListener("click", async e => {
 });
 $("topicCancel").onclick = () => $("topicDlg").close();
 $("topicSave").onclick = async () => { await api(`/api/channels/${topicFor}`, "PATCH", {topics: $("topicText").value.split("\n")}); $("topicDlg").close(); loadChannels(); };
+let plan = null;
+$("btnPlan").onclick = async () => {
+  $("addErr").textContent = "";
+  const btn = $("btnPlan"); btn.disabled = true; btn.textContent = "Planning…";
+  const r = await api("/api/channels/plan", "POST", {idea: $("pIdea").value});
+  btn.disabled = false; btn.textContent = "Plan it with AI";
+  if (!r.ok) { $("addErr").textContent = r.error; return; }
+  plan = r.plan;
+  $("nName").value = plan.name; $("nNiche").value = plan.niche; $("nStyle").value = plan.style;
+  const sty = ($("nStyle").selectedOptions[0] || {}).textContent || plan.style;
+  $("planOut").hidden = false;
+  $("planOut").innerHTML = `<b>${esc(plan.name)}</b>: ${esc(plan.niche)}<br>For: ${esc(plan.audience)}<br>Style: ${esc(sty)}. ${esc(plan.why_style)}` +
+    (plan.topics.length ? `<div style="margin-top:8px">First videos:</div><ol>${plan.topics.map(t => `<li>${esc(t)}</li>`).join("")}</ol>` : "") +
+    (plan.for_kids ? `<div style="margin-top:8px">Made for kids: FlowX will upload these as Made for Kids, which YouTube requires for children's videos.</div>` : "") +
+    (plan.note ? `<div class="warn">${esc(plan.note)}</div>` : "");
+};
 $("btnAdd").onclick = async () => {
   $("addErr").textContent = "";
-  const r = await api("/api/channels", "POST", {name: $("nName").value || "New channel", niche: $("nNiche").value, style: $("nStyle").value});
+  const body = {name: $("nName").value || "New channel", niche: $("nNiche").value, style: $("nStyle").value};
+  if (plan) { body.audience = plan.audience; body.topics = plan.topics; body.kids = plan.for_kids; }
+  const r = await api("/api/channels", "POST", body);
   if (!r.ok) { $("addErr").textContent = r.error; return; }
-  ["nName", "nNiche"].forEach(i => $(i).value = ""); loadChannels();
+  ["nName", "nNiche", "pIdea"].forEach(i => $(i).value = ""); plan = null; $("planOut").hidden = true; loadChannels();
 };
 
 /* videos */
@@ -1242,10 +1276,12 @@ async function loadSetup() {
   $("stepGoogle").classList.toggle("done", s.google); $("gState").textContent = s.google ? "saved ✓" : "";
   $("stepCf").classList.toggle("done", s.cloudflare); $("cfState").textContent = s.cloudflare ? "working ✓" : "";
   if (s.cf_account_id && !$("cfAcc").value) $("cfAcc").value = s.cf_account_id;
-  const ai = s.gemini || s.claude;
-  $("stepAi").classList.toggle("done", ai); $("gemState").textContent = s.gemini ? "working ✓" : (s.claude ? "using Claude" : "");
+  const ai = !!s.ai;
+  $("stepAi").classList.toggle("done", ai); $("aiState").textContent = ai ? `using ${s.ai_label} ✓` : "";
+  if (s.ai && !$("aiPick").dataset.touched) { $("aiPick").value = s.ai; aiWhere(); }
+  window._aiKeys = s.ai_keys || {};
   $("stepTools").classList.toggle("done", ai && s.ffmpeg);
-  $("tools").innerHTML = `<span class="st ${ai ? "connected" : "failed"}">AI: ${s.gemini ? "Gemini ✓" : s.claude ? "Claude ✓" : "missing"}</span><span class="st ${s.ffmpeg ? "connected" : "failed"}">ffmpeg ${s.ffmpeg ? "✓" : "missing"}</span><span class="st connected">voice ✓</span>`;
+  $("tools").innerHTML = `<span class="st ${ai ? "connected" : "failed"}">AI: ${ai ? s.ai_label + " ✓" : "not set up"}</span><span class="st ${s.ffmpeg ? "connected" : "failed"}">ffmpeg ${s.ffmpeg ? "✓" : "missing"}</span><span class="st connected">voice ✓</span>`;
   const todo = +!s.google + +!ai;
   $("navSetup").textContent = todo ? `${todo} left` : "";
 }
@@ -1256,10 +1292,23 @@ $("btnGoogle").onclick = async () => {
   const r = await api("/api/setup/google", "POST", fd);
   if (!r.ok) $("gErr").textContent = r.error; loadSetup();
 };
-$("btnGem").onclick = async () => {
-  $("gemErr").textContent = ""; $("gemState").textContent = "testing…";
-  const r = await api("/api/setup/gemini", "POST", {key: $("gemKey").value});
-  if (!r.ok) { $("gemErr").textContent = r.error; $("gemState").textContent = ""; } else $("gemKey").value = "";
+const AI_WHERE = {
+  claude: 'Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a> → API keys → Create key.',
+  openai: 'Get a key at <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> → API keys → Create new secret key.',
+  gemini: 'Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a> → Create API key.',
+  cli: 'Needs Claude Code installed and signed in on this Mac. No key needed.',
+};
+function aiWhere() {
+  const v = $("aiPick").value;
+  $("aiWhere").innerHTML = AI_WHERE[v] + ((window._aiKeys || {})[v] ? " A key is already saved; leave the box empty to keep it." : "");
+  $("aiKey").style.display = v === "cli" ? "none" : "";
+}
+$("aiPick").onchange = () => { $("aiPick").dataset.touched = 1; aiWhere(); };
+aiWhere();
+$("btnAi").onclick = async () => {
+  $("aiErr").textContent = ""; $("aiState").textContent = "testing…";
+  const r = await api("/api/setup/ai", "POST", {ai: $("aiPick").value, key: $("aiKey").value});
+  if (!r.ok) { $("aiErr").textContent = r.error; $("aiState").textContent = ""; } else { $("aiKey").value = ""; delete $("aiPick").dataset.touched; }
   loadSetup();
 };
 $("btnCf").onclick = async () => {

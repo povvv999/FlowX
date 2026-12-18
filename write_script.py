@@ -5,8 +5,8 @@
     .venv/bin/python write_script.py my-channel "why we yawn"    # you pick the topic
     .venv/bin/python write_script.py my-channel --text-file my.txt   # your own script, words kept exactly
 
-Uses Gemini when a Gemini API key is saved (Setup page, or GEMINI_API_KEY), otherwise the `claude` command
-in headless mode (a Claude plan, no API key). Scores hooks with the yt-script skill's scorer when installed. A hook scoring under MIN_HOOK gets one rewrite. Writes episodes/<channel>/<NNN-slug>/script.json
+Uses the AI picked on the Setup page with your own key (Claude, ChatGPT or Gemini, see ai.py), or the `claude`
+command (a Claude plan, no key). Scores hooks with the yt-script skill's scorer when installed. A hook scoring under MIN_HOOK gets one rewrite. Writes episodes/<channel>/<NNN-slug>/script.json
 and prints the folder.
 """
 import json, os, re, subprocess, sys
@@ -138,76 +138,10 @@ def done_topics(cid):
     return out, last
 
 
-def gemini_key():
-    return (os.environ.get("GEMINI_API_KEY") or channels.secrets().get("gemini_api_key") or "").strip()
-
-
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/"
-
-
-def _gemini_models(key):
-    """Newest Flash models this key can use, best first (used when the saved model name stops working)."""
-    import urllib.request
-    req = urllib.request.Request(GEMINI_URL + "models?pageSize=200", headers={"x-goog-api-key": key})
-    ms = json.load(urllib.request.urlopen(req, timeout=60)).get("models", [])
-    ok = [m["name"].split("/")[-1] for m in ms if "generateContent" in m.get("supportedGenerationMethods", [])]
-    flash = [m for m in ok if "flash" in m and "lite" not in m and "image" not in m and "tts" not in m
-             and "live" not in m and "exp" not in m and "preview" not in m]
-    return sorted(flash, key=lambda m: [int(x) if x.isdigit() else 0 for x in re.findall(r"\d+", m)], reverse=True) or ok
-
-
-def ask_gemini(prompt, key=None):
-    """One Gemini call with the user's own API key. Returns the reply text."""
-    import urllib.request, urllib.error
-    key = key or gemini_key()
-    sec = channels.secrets()
-    model = os.environ.get("GEMINI_MODEL") or sec.get("gemini_model") or "gemini-2.5-flash"
-    body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                       "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}}).encode()
-    for attempt in range(4):
-        req = urllib.request.Request(GEMINI_URL + f"models/{model}:generateContent", data=body,
-                                     headers={"x-goog-api-key": key, "Content-Type": "application/json"})
-        try:
-            d = json.load(urllib.request.urlopen(req, timeout=300))
-            parts = (d.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
-            txt = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-            if txt.strip():
-                return txt
-            raise RuntimeError("Gemini sent an empty reply: " + json.dumps(d)[:300])
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode(errors="replace")
-            try:
-                msg = json.loads(msg)["error"]["message"]
-            except Exception:
-                msg = msg[:400]
-            if e.code == 404 and attempt == 0:      # model retired: switch to the newest Flash and remember it
-                names = _gemini_models(key)
-                if names and names[0] != model:
-                    model = names[0]
-                    sec["gemini_model"] = model
-                    channels.save_secrets(sec)
-                    continue
-            if e.code in (429, 500, 503) and attempt < 3:
-                import time
-                time.sleep(20 * (attempt + 1))
-                continue
-            sys.exit(f"Gemini failed ({e.code}): {msg}")
-        except (urllib.error.URLError, TimeoutError) as e:
-            if attempt < 3:
-                continue
-            sys.exit(f"Gemini failed: {e}")
-    sys.exit("Gemini failed after several tries")
-
-
 def ask_ai(prompt):
-    """Gemini when a Gemini key is saved, otherwise the `claude` command (a Claude plan, no API key)."""
-    if gemini_key():
-        return ask_gemini(prompt)
-    r = subprocess.run(["claude", "-p", prompt, "--output-format", "text", "--tools", ""],
-                       capture_output=True, text=True, timeout=300)
-    if r.returncode != 0:
-        sys.exit("claude failed: " + (r.stderr or r.stdout)[:500])
-    return r.stdout
+    """The reply text from whichever AI is set up (see ai.py: Claude, ChatGPT, Gemini or the claude command)."""
+    import ai
+    return ai.ask(prompt)
 
 
 def ask_claude(prompt, want=dict):
