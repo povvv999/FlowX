@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FlowX</title>
+<link rel="icon" href="/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/brand/logo-64.png">
+<link rel="apple-touch-icon" href="/brand/logo-180.png">
 <style>
   /* FlowX: a Mac app for a shelf of phones. Quiet Mac greys; each channel's colour is its phone case. */
   :root {
@@ -30,6 +33,8 @@
   .strip { display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 16px 0 20px; background: var(--side); border-bottom: 1px solid var(--group2); position: sticky; top: 0; z-index: 5; }
   .brand { font: 700 17px var(--round); letter-spacing: -.2px; }
   .brand i { font-style: normal; }
+  .brand { display: inline-flex; align-items: center; gap: 9px; }
+  .brand-logo { width: 26px; height: 26px; border-radius: 6px; display: block; }
   .lamp { display: flex; align-items: center; }
   .lamp b { width: 8px; height: 8px; border-radius: 50%; background: #5a5a5f; }
   .lamp span { display: none; }
@@ -434,7 +439,7 @@
 </head>
 <body>
 <div class="strip" id="strip">
-  <div class="brand">Flow<i>X</i></div>
+  <div class="brand"><img src="/brand/logo-64.png" alt="" class="brand-logo">Flow<i>X</i></div>
   <div class="lamp" title="Green while FlowX is making videos"><b></b><span id="lampText"></span></div>
   <div class="now" id="nowLine">Nothing running.</div>
   <button class="quit" id="btnQuit" title="Stop everything and close FlowX">Quit</button>

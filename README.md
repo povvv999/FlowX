@@ -1,4 +1,8 @@
-# FlowX
+<p align="center"><img src="web/brand/logo-512.png" width="160" alt="FlowX logo"></p>
+
+<h1 align="center">FlowX</h1>
+
+<p align="center">Faceless YouTube channels on your own Mac or Windows PC.</p>
 
 FlowX runs faceless YouTube channels from a Mac. Every channel you add gets its own niche and its own
 animated style. For each video, an AI writes the script, a free voice on your Mac reads it, the
@@ -80,7 +84,8 @@ Start the dashboard:
 ```
 
 Then open <http://127.0.0.1:8765>. Keep the Terminal window open while FlowX works; press Ctrl+C
-to stop it.
+to stop it. Next time, just double-click **start.command** in the FlowX folder (the first time, macOS may
+ask: right-click it → Open).
 
 ## Using Ollama (free, no key)
 

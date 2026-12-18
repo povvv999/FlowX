@@ -45,6 +45,18 @@ def index():
     return r
 
 
+@app.get("/favicon.ico")
+def favicon():
+    return send_from_directory(os.path.join(ROOT, "web", "brand"), "favicon.ico")
+
+
+@app.get("/brand/<name>")
+def brand(name):
+    if not re.fullmatch(r"logo-\d+\.png|favicon\.ico", name):
+        abort(404)
+    return send_from_directory(os.path.join(ROOT, "web", "brand"), name)
+
+
 # ---------------------------------------------------------------- tonight
 
 def upload_limit():
