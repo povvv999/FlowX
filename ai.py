@@ -21,6 +21,10 @@ PROVIDERS = {
 }
 
 
+LEAN_SYSTEM = ("You write scripts, titles and translations for a YouTube video app. Follow the instructions exactly "
+               "and reply with only what is asked for, usually JSON.")
+
+
 class AIError(Exception):
     pass
 
@@ -136,8 +140,12 @@ def ask_with(name, key, prompt):
             raise AIError("Ollama sent an empty reply")
         return txt
     if name == "cli":
-        r = subprocess.run(["claude", "-p", prompt, "--output-format", "text", "--tools", ""],
-                           capture_output=True, text=True, timeout=300)
+        # Lean call: no tools, MCP servers, skills or Claude Code system prompt. A plain `claude -p` sends ~45k tokens
+        # of that with every call; this sends ~2k, so a Short costs a small fraction of the Claude plan.
+        r = subprocess.run(["claude", "-p", prompt, "--output-format", "text", "--tools", "",
+                            "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+                            "--system-prompt", LEAN_SYSTEM],
+                           capture_output=True, text=True, timeout=600, cwd=os.path.expanduser("~"))
         if r.returncode != 0:
             raise AIError("claude failed: " + (r.stderr or r.stdout)[:500])
         return r.stdout

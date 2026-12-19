@@ -19,7 +19,7 @@ LANGS = {"hi": "Hindi", "te": "Telugu", "ta": "Tamil", "kn": "Kannada", "ml": "M
          "ar": "Arabic", "id": "Indonesian", "ru": "Russian", "ja": "Japanese", "ko": "Korean",
          "tr": "Turkish", "vi": "Vietnamese", "th": "Thai", "fil": "Filipino", "pl": "Polish",
          "nl": "Dutch", "zh-Hans": "Chinese (Simplified)"}
-BATCH = 7  # languages per Claude call, so each reply stays short and complete
+BATCH = 14  # languages per AI call: 2 calls cover all 28 and each reply stays complete
 
 PROMPT = """Translate this YouTube video's title and description for viewers of every age, from children to
 grandparents, who prefer their own language. Use simple, everyday spoken words (not formal or bookish), in

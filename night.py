@@ -294,10 +294,10 @@ class Night:
                         self.say(f"cleaned {len(gone)} old video(s) off this Mac ({freed / 1e6:.0f} MB); they stay on YouTube")
             except Exception as e:  # cleanup must never stop a night
                 self.say(f"cleanup skipped: {e}")
-            try:  # old videos get YouTube translations a few at a time (15 per channel per run), alongside the run
+            try:  # old videos get YouTube translations a few at a time (5 per channel per run), alongside the run
                 from yt_auth import can_edit
                 if any(can_edit(c["id"]) for c in chans):
-                    subprocess.Popen([PY, os.path.join(ROOT, "translate_old.py"), "--max=15"], cwd=ROOT,
+                    subprocess.Popen([PY, os.path.join(ROOT, "translate_old.py"), "--max=5"], cwd=ROOT,
                                      stdout=open(os.path.join(ROOT, "translate_old.log"), "a"), stderr=subprocess.STDOUT)
             except Exception as e:
                 self.say(f"translating old videos skipped: {e}")
