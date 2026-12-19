@@ -17,9 +17,9 @@ import styles
 ROOT = os.path.dirname(os.path.abspath(__file__))
 HOOKSCORE = os.path.expanduser("~/.claude/skills/yt-script/hookscore.py")
 TITLECHECK = os.path.expanduser("~/.claude/skills/yt-package/title.py")
-MIN_HOOK = 65      # hooks below this get rewritten, up to HOOK_TRIES times
-HOOK_TRIES = 3
-MIN_TITLE = 85
+MIN_HOOK = 40      # only really weak hooks get rewritten (each rewrite is a whole extra script)
+HOOK_TRIES = 2     # the first script plus at most one rewrite
+MIN_TITLE = 70     # titles under this get one call for better options
 
 PROMPT = """You write scripts for a faceless YouTube Shorts channel.
 

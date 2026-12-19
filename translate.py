@@ -47,6 +47,8 @@ def localizations(ep, s=None):
         return {k: got[k] for k in LANGS}
     s = s or json.load(open(os.path.join(ep, "script.json")))
     from write_script import ask_claude
+    import ai
+    ai.THINK = False  # translating needs no reasoning; on Ollama this makes it many times faster
     for i in range(0, len(missing), BATCH):
         part = missing[i:i + BATCH]
         try:

@@ -25,6 +25,9 @@ LEAN_SYSTEM = ("You write scripts, titles and translations for a YouTube video a
                "and reply with only what is asked for, usually JSON.")
 
 
+THINK = True  # set False for simple jobs (translation): local models answer much faster without "thinking"
+
+
 class AIError(Exception):
     pass
 
@@ -128,9 +131,19 @@ def ask_with(name, key, prompt):
         model = key or channels.secrets().get("ollama_model") or ""
         if not model:
             raise AIError("Pick an Ollama model on the Setup page.")
+        body = {"model": model, "stream": False, "options": {"num_ctx": 16384},
+                "messages": [{"role": "user", "content": prompt}]}
+        if not THINK:
+            body["think"] = False  # quick jobs like translation: skip the model's slow thinking step
         try:
-            d = _post(ollama_url() + "/api/chat", {}, {"model": model, "stream": False, "options": {"num_ctx": 16384},
-                                                     "messages": [{"role": "user", "content": prompt}]})
+            try:
+                d = _post(ollama_url() + "/api/chat", {}, body)
+            except urllib.error.HTTPError as e:
+                if e.code == 400 and "think" in body:  # a model without a thinking mode: ask again plainly
+                    body.pop("think")
+                    d = _post(ollama_url() + "/api/chat", {}, body)
+                else:
+                    raise
         except urllib.error.HTTPError as e:
             raise AIError(f"Ollama said no ({e.code}): {_error_text(e)}")
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
